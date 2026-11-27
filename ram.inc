@@ -35,6 +35,11 @@ MUSIC_CTR   = $A9
 SFX_PTR     = $AA ; sound effect pointer address
 SFX_CTR     = $AC
 WINNING     = $AD
+; Level 3
+DODO_PTR    = $AE ; dodo graphics pointer
+MOUSE_PTR   = $B0 ; mouse graphics pointer
+MOUSE_X     = $B2 ; mouse horizontal position
+MOUSE_DIR   = $B3 ; 0 = walking right, 8 = walking left (REFP1 value)
 
 
 .endif

@@ -20,6 +20,10 @@ Reset:
    jmp start
 jump_b0b1:
    bit BANK1
+.ifdef START_LEVEL3
+jump_b0b2:
+   bit BANK2                     ; lands in bank 2's entry NOPs
+.endif
 
 start:
    cld
@@ -31,6 +35,11 @@ Clear:
    sta 0,x
    inx
    bne Clear
+
+.ifdef START_LEVEL3
+   ; Debug build: skip straight to level 3 (see build.sh)
+   jmp jump_b0b2
+.endif
 
    ; Initialize graphics
    lda #<side_sprites_0
