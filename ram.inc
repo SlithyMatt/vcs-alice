@@ -40,6 +40,33 @@ DODO_PTR    = $AE ; dodo graphics pointer
 MOUSE_PTR   = $B0 ; mouse graphics pointer
 MOUSE_X     = $B2 ; mouse horizontal position
 MOUSE_DIR   = $B3 ; 0 = walking right, 8 = walking left (REFP1 value)
+ALICE_X     = $B4
+ALICE_REFP  = $B5 ; 0 = facing right, 8 = facing left (REFP0 value)
+ALICE_JT    = $B6 ; jump timer, 0 = on the ground
+ALICE_PTR   = $B7 ; Alice graphics pointer (pre-offset by her height)
+ALICE_CPTR  = $B9 ; Alice colors pointer (pre-offset by her height)
+ALICE_COARSE = $BB ; RESP0 delay loop count for Alice
+ALICE_FINE  = $BC ; HMP0 value for Alice
+GULL_X      = $BD ; first seagull; the second is 64 pixels to the right
+GULL_JT     = $BE ; seagull jump timer
+GULL_PTR    = $BF
+GULL_CPTR   = $C1
+CRAB_X      = $C3 ; first crab; the second is 64 pixels to the right
+CRAB_PTR    = $C4
+CRAB_CPTR   = $C6
+CRAB_COARSE = $C8
+CRAB_FINE   = $C9
+MOUSE_COARSE = $CA
+MOUSE_FINE  = $CB
+L3_T0       = $CC ; kernel temporaries
+L3_T1       = $CD
+ALICE_MOVING = $CE ; joystick direction: 1 = right, $FF = left, 0 = none
+RACE_CTR    = $CF ; frame counter for the racers (stops when they freeze)
+CRABS_JUMPED = $D0 ; crabs jumped since Alice last died
+WON         = $D1 ; nonzero once Alice has won the race
+CRAB_LAST_D = $D2 ; 2 bytes: last (crab - Alice) mod 160 for each crab
+L3_EXIT     = $D4 ; countdown to the next level after taking the thimble
+L3_BALL_COLOR = $D5 ; thimble color, or the beach color to hide it
 
 
 .endif
