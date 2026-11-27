@@ -4,3 +4,6 @@ cl65 -t atari2600 -C atari2600_32k.cfg -o alice.bin -l alice.list alice.asm
 
 # Debug ROM that boots straight into level 3
 cl65 -t atari2600 -C atari2600_32k.cfg --asm-define START_LEVEL3=1 -o alice_level3.bin -l alice_level3.list alice.asm
+
+# Debug ROM that boots straight into level 4
+cl65 -t atari2600 -C atari2600_32k.cfg --asm-define START_LEVEL4=1 -o alice_level4.bin -l alice_level4.list alice.asm

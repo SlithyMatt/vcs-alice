@@ -84,8 +84,8 @@ level_b4:
    sta WSYNC
    SCORE digits1_4, digits02_4
 
-; just blank
-   ldx #176
+; just blank (the score above takes 19 lines, including the WSYNC)
+   ldx #173
 @screen_loop:
    sta WSYNC
    dex

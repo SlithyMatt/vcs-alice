@@ -67,6 +67,21 @@ WON         = $D1 ; nonzero once Alice has won the race
 CRAB_LAST_D = $D2 ; 2 bytes: last (crab - Alice) mod 160 for each crab
 L3_EXIT     = $D4 ; countdown to the next level after taking the thimble
 L3_BALL_COLOR = $D5 ; thimble color, or the beach color to hide it
+; Level 4 (also uses ALICE_*, L3_T0, DEAD, RELEASED from level 3)
+SMOKE_PTR   = GULL_PTR ; smoke shape pointer (pre-offset by its height)
+MOUTH_PTR   = GULL_CPTR ; Caterpillar's mouth/hand pointer
+TIMER_PF2   = $D6 ; 5 bytes: timer digits for the right half of PF2
+L4_TIMER    = $DB ; seconds left, BCD
+TIMER_FRAMES = $DC ; frames left in the current second
+SMOKE_X     = $DD ; 0 = no shape in the air
+SMOKE_Y     = $DE ; Y of the shape's bottom (blank) row
+SMOKE_TARGET = $DF ; flight height (SMOKE_Y)
+SMOKE_TYPE  = $E0 ; 0-3 good (O, R, U, mushroom), 4-5 bad (ghost, crocodile)
+SMOKE_IDX   = $E1 ; next entry in smoke_sequence
+SMOKE_TIMER = $E2 ; frames to the next launch
+L4_CATCHES  = $E3 ; good shapes caught since the level (re)started
+L4_STATE    = $E4
+MOUTH_TIMER = $E5 ; frames left with the Caterpillar's mouth open
 
 
 .endif

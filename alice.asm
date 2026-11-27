@@ -20,9 +20,11 @@ Reset:
    jmp start
 jump_b0b1:
    bit BANK1
-.ifdef START_LEVEL3
+.if .defined(START_LEVEL3) .or .defined(START_LEVEL4)
 jump_b0b2:
    bit BANK2                     ; lands in bank 2's entry NOPs
+jump_b0b3:
+   bit BANK3                     ; lands in bank 3's entry NOPs
 .endif
 
 start:
@@ -39,6 +41,10 @@ Clear:
 .ifdef START_LEVEL3
    ; Debug build: skip straight to level 3 (see build.sh)
    jmp jump_b0b2
+.endif
+.ifdef START_LEVEL4
+   ; Debug build: skip straight to level 4 (see build.sh)
+   jmp jump_b0b3
 .endif
 
    ; Initialize graphics
