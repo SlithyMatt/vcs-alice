@@ -49,20 +49,31 @@ drifting low enough for Alice to jump up and touch him (100 points). Each
 touch turns him gray until he floats out of reach. Touch him 10 times in
 30 seconds to win.
 
+### Level 6: A Mad Tea Party
+
+![Level 6](level6.png)
+
+At the far end of the tea table, the Mad Hatter throws teapots, teacups and
+cakes at Alice, while the March Hare watches each one fly and the Dormouse
+dozes off. Catch the cakes (100 points each), but keep out of the way of the
+teapots and teacups: being hit sends Alice back to the start with her score
+reset. Last 60 seconds, then catch the Hatter's pocket watch (200 points).
+
 Still to come: more levels with varying gameplay to help Alice make her way
 through Wonderland and back home.
 
-The level 1 and 2 screenshots are from Stella; levels 3-5 are from the
+The level 1 and 2 screenshots are from Stella; levels 3-6 are from the
 simulator in [tools/sim](tools/sim).
 
 ## Build Instructions
 Install cc65 and put the bin directory in your path. Then, run **build.sh** and a new **alice.bin** will be generated.
 
 **build.sh** also makes debug ROMs that start straight at a later level:
-**alice_level3.bin**, **alice_level4.bin** and **alice_level5.bin**.
+**alice_level3.bin**, **alice_level4.bin**, **alice_level5.bin** and
+**alice_level6.bin**.
 
 The [tools](tools) directory has the Python scripts that generate the
-sprite, playfield and music tables for levels 3-5, and a small simulator
+sprite, playfield and music tables for levels 3-6, and a small simulator
 used to check the kernels' timing and take the screenshots above.
 
 ## Installation Instructions

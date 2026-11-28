@@ -1,6 +1,6 @@
 # Tools
 
-Python 3 scripts (standard library only) used to make and check levels 3-5.
+Python 3 scripts (standard library only) used to make and check levels 3-6.
 
 ## tables: table generators
 
@@ -16,20 +16,26 @@ from the repository root.
 | `gen_level4.py sprites.inc [preview.png]` | 4 | Alice, the smoke shapes, the launch sequence; the Caterpillar's zone tables go to `./level4_zone.txt` |
 | `gen_level5.py sprites.inc out.txt [seed]` | 5 | Alice, the Cheshire Cat, the forest and the Cat's flight path |
 | `gen_l5_music.py` | 5 | "Pussy Cat, Pussy Cat" |
-| `splice.py bank.asm generated.txt ...` | 5 | puts generated sections into the bank |
+| `gen_level6.py out.txt [seed]` | 6 | the Hatter, the March Hare, the Dormouse, Alice from behind, the thrown things, the table and the woods, the flight and the Hatter's throws |
+| `gen_l6_music.py` | 6 | "Twinkle, Twinkle, Little Bat" |
+| `splice.py bank.asm generated.txt ...` | 5, 6 | puts generated sections into the bank |
 
 The level 3 and 4 scripts print their tables to stdout; those were pasted
 into `alice_bank2.asm` and `alice_bank3.asm`, and the scripts still
 reproduce them exactly.
 
-Level 5's tables live in marked regions of `alice_bank4.asm`
-(`; >>> generated: NAME` to `; <<< generated: NAME`), and `splice.py`
-replaces them:
+Level 5's and level 6's tables live in marked regions of
+`alice_bank4.asm` and `alice_bank5.asm` (`; >>> generated: NAME` to
+`; <<< generated: NAME`), and `splice.py` replaces them:
 
 ```sh
 python3 tools/tables/gen_level5.py sprites.inc /tmp/level5.txt
 python3 tools/tables/gen_l5_music.py > /tmp/music.txt
 python3 tools/tables/splice.py alice_bank4.asm /tmp/level5.txt /tmp/music.txt
+
+python3 tools/tables/gen_level6.py /tmp/level6.txt
+python3 tools/tables/gen_l6_music.py > /tmp/music6.txt
+python3 tools/tables/splice.py alice_bank5.asm /tmp/level6.txt /tmp/music6.txt
 ./build.sh
 ```
 
@@ -38,6 +44,14 @@ in the first 30 seconds, how many frames each stays within Alice's reach,
 and when a simple model of a player chasing him makes the 10th touch. The
 path's tuning (waypoint pattern, timing, speed, random seed) can be changed
 with environment variables; see the script's docstring.
+
+`gen_level6.py` lays out the tables the level 6 kernel reads by line at
+fixed addresses at the end of the bank, so that none of those reads crosses
+a page, and prints how many throws come in the 60 seconds. The throws are
+drawn from a seeded random sequence (teapots and teacups aimed near Alice,
+cakes to one side, getting faster), and the art is text in the script. It
+also makes the tables for the hit test, which carries each thing's path on
+down through Alice's rows and checks it against her pixels.
 
 ## sim: simulator
 
@@ -56,7 +70,7 @@ python3 tools/sim/screenshot.py /tmp/out/frame300.png level5.png
 ```
 
 See the docstring at the top of `sim.py` for the input and debugging
-options (scripted joystick input, the level 3-5 autopilots, per-frame
+options (scripted joystick input, the level 3-6 autopilots, per-frame
 state traces). `screenshot.py` crops a frame to the visible picture and
 scales it like the README's Stella captures; `pngio.py` reads and writes
 the frame images.

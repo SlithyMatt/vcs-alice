@@ -22,9 +22,11 @@ Input, through environment variables:
             pixels, SKIP=n,m: catches to skip, BADJUMP=1: jump into bad ones)
   AUTO5=1   level 5 autopilot: chases the Cat and jumps when he dips
             (IDLE_UNTIL: frame to start at, JY: highest Cat Y to jump at)
+  AUTO6=1   level 6 autopilot: dodges teapots and teacups, runs for cakes
+            (NODODGE=n,m: throws, by number, it lets hit it)
 Debugging:
   RAMDBG=1  print the level's state every frame on stderr (L4=1 for level 4,
-            L5=1 for level 5, otherwise level 3)
+            L5=1 for level 5, L6=1 for level 6, otherwise level 3)
   DBG=1     print player positions at every HMOVE"""
 import sys, colorsys, struct, zlib
 
@@ -70,6 +72,25 @@ def pf_bit(px):
 coll = [0, 0]  # P0-P1, P0-BL
 INPUT = os.environ.get('INPUT', '')  # e.g. "right:0-500,fire:120-121,left:600-700"
 def held(name):
+    if os.environ.get('AUTO6'):
+        ax, typ, dx, idx = ram[0x34], ram[0x33], ram[0x41], ram[0x46]
+        dx = dx - 256 if dx > 127 else dx
+        ac, t = ax + 16, 83 + dx
+        nododge = os.environ.get('NODODGE', '')
+        want = ac
+        if typ in (0, 1) and str(idx - 1) not in nododge.split(','):   # idx: the next throw
+            if abs(t - ac) < 30:
+                go_right = t < ac
+                if ax >= 100: go_right = False
+                if ax <= 28: go_right = True
+                want = ac + (40 if go_right else -40)
+        elif typ == 2:
+            want = t
+        elif typ == 255:
+            want = 80
+        if name == 'right': return want > ac + 1
+        if name == 'left': return want < ac - 1
+        return False
     if os.environ.get('AUTO5'):
         ax, jt, cx, cy, gray = ram[0x34], ram[0x36], ram[0x5D], ram[0x5E], ram[0x62]
         if frame_no < int(os.environ.get('IDLE_UNTIL', 0)): return False
@@ -241,7 +262,9 @@ def write(addr, v):
                 write_png(f'{outdir}/frame{frame_no-1}.png', [pix[i] for i in range(min(300, int(lines)))])
                 write_png(f'{outdir}/bg{frame_no-1}.png', [bgpix[i] for i in range(min(300, int(lines)))])
             frame_no += 1
-            if os.environ.get('RAMDBG') and os.environ.get('L5'):
+            if os.environ.get('RAMDBG') and os.environ.get('L6'):
+                print('F%d L6 alice=%d obj=%d cx=%d y=%d t=%d dx=%d state=%d timer=%02X dead=%d idx=%d wait=%d hare=%d score=%02X%02X%02X bank=%d audf0=%d audv0=%d audv1=%d' % (frame_no, ram[0x34], ram[0x33] if ram[0x33] < 128 else -1, ram[0x35], ram[0x43], ram[0x36], ram[0x41] - 256 * (ram[0x41] > 127), ram[0x64], ram[0x5B], ram[0x22], ram[0x46], ram[0x47], ram[0x49], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x17], tia[0x19], tia[0x1A]), file=sys.stderr)
+            elif os.environ.get('RAMDBG') and os.environ.get('L5'):
                 print('F%d L5 alice=%d jt=%d cat=%d,%d gray=%d seg=%d state=%d touches=%d timer=%02X dead=%d score=%02X%02X%02X bank=%d audf0=%d audv0=%d' % (frame_no, ram[0x34], ram[0x36], ram[0x5D], ram[0x5E], ram[0x62], ram[0x61], ram[0x64], ram[0x63], ram[0x5B], ram[0x22], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x17], tia[0x19]), file=sys.stderr)
             elif os.environ.get('RAMDBG'):
                 print('F%d L4 alice=%d jt=%d smoke=%d,%d type=%d state=%d catches=%d timer=%02X score=%02X%02X%02X bank=%d' % (frame_no, ram[0x34], ram[0x36], ram[0x5D], ram[0x5E], ram[0x60], ram[0x64], ram[0x63], ram[0x5B], ram[0x0F], ram[0x0E], ram[0x0D], bank) + ' audf0=%d audv0=%d' % (tia[0x17], tia[0x19]), file=sys.stderr) if os.environ.get('L4') else print('F%d alice=%d jt=%d gull=%d gjt=%d crab=%d dead=%d jumped=%d won=%d score=%02X%02X%02X' % (frame_no, ram[0x34], ram[0x36], ram[0x3D], ram[0x3E], ram[0x43], ram[0x22], ram[0x50], ram[0x51], ram[0x0F], ram[0x0E], ram[0x0D]) + ' bank=%d audv0=%d audf0=%d exit=%d' % (bank, tia[0x19], tia[0x17], ram[0x54]), file=sys.stderr)

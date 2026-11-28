@@ -95,7 +95,7 @@ level_b6:
    SCORE digits1_6, digits02_6
 
 ; just blank
-   ldx #176
+   ldx #173
 @screen_loop:
    sta WSYNC
    dex

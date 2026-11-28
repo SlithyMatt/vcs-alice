@@ -96,6 +96,40 @@ CAT_GRAY    = SMOKE_TIMER ; 0 = blue (can be touched), else gray
 L5_TOUCHES  = L4_CATCHES
 L5_STATE    = L4_STATE
 L5_TIMER    = L4_TIMER  ; seconds left, BCD
+; Level 6 (also uses ALICE_X, ALICE_PTR, ALICE_COARSE, ALICE_FINE,
+; ALICE_MOVING, L3_T0/L3_T1, DEAD, TIMER_PF2, TIMER_FRAMES from levels 3-5)
+HAT_PTR     = DODO_PTR  ; the Hatter's graphics (pre-offset by band A's bottom)
+OBJ_PTR     = MOUSE_PTR ; the thrown object's graphics (pre-offset by its bottom row)
+OBJ_X       = MOUSE_X   ; its left edge
+OBJ_TYPE    = MOUSE_DIR ; 0 teapot, 1 teacup, 2 cake, 3 watch; $FF none
+OBJ_CX      = ALICE_REFP ; its centre
+OBJ_T       = ALICE_JT  ; time in the air, in quarter steps (64 steps)
+ALICE_PTR2  = ALICE_CPTR ; Alice's right half (ALICE_PTR is her left half)
+MASK_PTR    = GULL_X    ; 2 bytes: the object's mask (pre-offset by its bottom row)
+DORM_PTR    = GULL_PTR  ; the Dormouse's graphics (pre-offset by band B's bottom)
+OBJ_DX      = GULL_CPTR ; where it is aimed, from the Hatter's hand (signed)
+OBJ_SPEED   = GULL_CPTR+1 ; quarter steps a frame
+OBJ_Y       = CRAB_X    ; its centre line (Y)
+HARE_PTR    = CRAB_PTR  ; the March Hare's graphics (pre-offset by band B's bottom)
+THROW_IDX   = CRAB_CPTR ; next entry in the throw tables
+THROW_WAIT  = CRAB_CPTR+1 ; frames to the next throw
+ARM_TIMER   = CRAB_COARSE ; frames left with the Hatter's arm thrown forward
+HARE_LOOK   = CRAB_FINE ; 0 = at Alice, 1 = up at the Hatter
+OBJ_NUSIZ   = MOUSE_COARSE ; NUSIZ0 for the object (double width when near)
+ALICE_FINE1 = MOUSE_FINE ; HMP1 for Alice's right half
+L6_STATE    = L4_STATE
+L6_TIMER    = L4_TIMER  ; seconds left, BCD
+LANDED      = CRABS_JUMPED ; 1: it has landed; 2: l6_judge is part way
+PATH_XF     = WON       ; the landed thing's path carried on past Alice: x (8.8)
+PATH_X      = CRAB_LAST_D
+PATH_SF     = CRAB_LAST_D+1 ; its step a row (8.8, signed)
+PATH_S      = L3_EXIT
+PATH_B      = L3_BALL_COLOR ; x less this = its right edge from Alice's left edge
+PATH_LIM    = SMOKE_X   ; below this, it is level with her
+PATH_W1     = SMOKE_Y   ; its width - 1
+PATH_M      = SMOKE_TARGET ; mask scratch
+PATH_ROW    = SMOKE_TYPE ; the next row to test (counting the steps before her)
+PATH_N      = MOUTH_TIMER ; rows left to test this frame
 
 
 .endif
