@@ -1,0 +1,62 @@
+# Tools
+
+Python 3 scripts (standard library only) used to make and check levels 3-5.
+
+## tables: table generators
+
+Each script draws its sprites, playfield or music as text in Python and
+writes the ca65 `.byte` tables for the bank, along with the zero padding,
+bottom-first row order and page alignment that the kernels expect. Run them
+from the repository root.
+
+| Script | Level | Makes |
+| --- | --- | --- |
+| `gen_sprites.py [preview.png]` | 3 | the Dodo and the Mouse |
+| `gen_race.py sprites.inc [preview.png]` | 3 | Alice, the seagulls, the crabs and the jump arcs |
+| `gen_level4.py sprites.inc [preview.png]` | 4 | Alice, the smoke shapes, the launch sequence; the Caterpillar's zone tables go to `./level4_zone.txt` |
+| `gen_level5.py sprites.inc out.txt [seed]` | 5 | Alice, the Cheshire Cat, the forest and the Cat's flight path |
+| `gen_l5_music.py` | 5 | "Pussy Cat, Pussy Cat" |
+| `splice.py bank.asm generated.txt ...` | 5 | puts generated sections into the bank |
+
+The level 3 and 4 scripts print their tables to stdout; those were pasted
+into `alice_bank2.asm` and `alice_bank3.asm`, and the scripts still
+reproduce them exactly.
+
+Level 5's tables live in marked regions of `alice_bank4.asm`
+(`; >>> generated: NAME` to `; <<< generated: NAME`), and `splice.py`
+replaces them:
+
+```sh
+python3 tools/tables/gen_level5.py sprites.inc /tmp/level5.txt
+python3 tools/tables/gen_l5_music.py > /tmp/music.txt
+python3 tools/tables/splice.py alice_bank4.asm /tmp/level5.txt /tmp/music.txt
+./build.sh
+```
+
+`gen_level5.py` also prints a report on the Cat's path: how many dips come
+in the first 30 seconds, how many frames each stays within Alice's reach,
+and when a simple model of a player chasing him makes the 10th touch. The
+path's tuning (waypoint pattern, timing, speed, random seed) can be changed
+with environment variables; see the script's docstring.
+
+## sim: simulator
+
+`sim.py` is a small cycle-counting simulator for this ROM: a 6502, F4
+bank switching, the RIOT timer and enough of the TIA to draw frames,
+detect the collisions the game uses and count scanlines. It is not an
+emulator for playing; it is for checking that every frame is exactly 262
+lines, for seeing a frame without Stella, and for playing a level
+automatically with one of the autopilots.
+
+```sh
+# 600 frames of level 5 with the autopilot; save frames 100 and 300
+AUTO5=1 python3 tools/sim/sim.py alice_level5.bin 0 1000 600 100,300 /tmp/out
+# the scanline count of each frame is printed; all should be 262
+python3 tools/sim/screenshot.py /tmp/out/frame300.png level5.png
+```
+
+See the docstring at the top of `sim.py` for the input and debugging
+options (scripted joystick input, the level 3-5 autopilots, per-frame
+state traces). `screenshot.py` crops a frame to the visible picture and
+scales it like the README's Stella captures; `pngio.py` reads and writes
+the frame images.

@@ -62,6 +62,10 @@ digits02_4:
 ;
 ; Both players are positioned in the vertical blank, so the band needs
 ; no HMOVE and has no comb.
+;
+; The regions between "; >>> generated: NAME" and "; <<< generated: NAME"
+; come from tools/tables/gen_level5.py and gen_l5_music.py (see
+; tools/README.md): change those scripts and splice their output back in.
 
 L5_VBLANK_TIM   = 43
 L5_OSCAN_TIM    = 35
@@ -93,10 +97,12 @@ L5_DYING        = 1         ; out of time
 L5_WINNING      = 2
 L5_STARTING     = $FF
 
+; >>> generated: constants
 L5_CAT_START_X = 37
 L5_CAT_START_Y = 85
 L5_CAT_SEGS = 128
 L5_FOREST_PF0 = $20
+; <<< generated: constants
 
 start_bank4:
    ; Everything else is set up in the first frame's vertical blank
@@ -752,6 +758,7 @@ l5_vb_pos:
    sta RESP0,y
    rts
 
+; >>> generated: music
 ; The leading tone: C5 (541 Hz) is 36 cents flat for this key
 .macro L5_LEADING duration
 .byte 27,4,MUSIC_VOLUME,duration   ; 561 Hz
@@ -825,6 +832,7 @@ C_SHARP5 60
 REST 40
 REST 80
 END_MUSIC l5_music
+; <<< generated: music
 
 ; Sound effects
 l5_stop_sfx:
@@ -873,6 +881,7 @@ cat_gfx_hi: .byte >cat_gfx_0, >cat_gfx_1
 cat_col_lo: .byte <cat_blue, <cat_gray, <cat_fade1, <cat_fade2
 cat_col_hi: .byte >cat_blue, >cat_gray, >cat_fade1, >cat_fade2
 
+; >>> generated: path
 ; The cat's flight: 128 segments of 16 frames, a closed loop
 ; (34.1 s). Each segment moves x and y by whole pixels, so the
 ; 8.8 velocities below add up exactly.
@@ -944,7 +953,9 @@ cat_vy_hi:
 .byte $01,$01,$00,$FE,$FD,$FD,$FF,$01
 .byte $02,$00,$FD,$FE,$00,$02,$01,$00
 .byte $FF,$FF,$FE,$FE,$FE,$00,$01,$01
+; <<< generated: path
 
+; >>> generated: sprites
 ; Alice (level 1 sprite: standing, running, jumping) and the Cheshire
 ; Cat (eyes open, blinking), bottom row first, zero padded so the band
 ; can read them at any Y
@@ -1096,10 +1107,12 @@ cat_fade2:
 .byte $C4,$C2,$C2,$C2,$C2,$C2,$C2,$C2
 .byte $C2,$C2,$C2,$C2,$C2,$C2,$C2,$C2
 .byte $C2,$C2
+; <<< generated: sprites
 
 ; The forest: PF1 and PF2 by Y. Each table sits on its own page so the
 ; band's indexed reads never cross a page.
 .res $9E00 - *, $FF
+; >>> generated: forest_pf1
 ; forest_pf1 / forest_pf2: PF1 and PF2 for Y 0-157 (0 unused)
 forest_pf1:
 .byte $00,$78,$78,$78,$30,$30,$30,$30
@@ -1122,7 +1135,9 @@ forest_pf1:
 .byte $39,$79,$71,$31,$79,$7D,$7D,$78
 .byte $FC,$F8,$FC,$F8,$7C,$78,$7C,$FC
 .byte $F8,$78,$78,$38,$78,$30
+; <<< generated: forest_pf1
 .res $9F00 - *, $FF
+; >>> generated: forest_pf2
 forest_pf2:
 .byte $00,$F7,$F7,$F7,$62,$62,$62,$62
 .byte $62,$62,$62,$62,$62,$62,$62,$62
@@ -1144,6 +1159,7 @@ forest_pf2:
 .byte $77,$77,$77,$67,$67,$FF,$F7,$F2
 .byte $F3,$F2,$F2,$F2,$F2,$FA,$F2,$F2
 .byte $FA,$FA,$F2,$F2,$FA,$F2
+; <<< generated: forest_pf2
 
 .org $9FFA
 .segment "VECTORS4"
