@@ -18,8 +18,7 @@ the way (10 points each). Catch the Rabbit for 100 points.
 
 ![Level 2: catching an umbrella](level2_umbrella.png)
 
-As Alice falls down the rabbit hole, catch cakes (25 points) and umbrellas
-(200 points), and keep clear of the furniture falling with you.
+As Alice falls down the rabbit hole, catch cakes (25 points) and get the umbrella (200 points) to land safely.
 
 ### Level 3: The Caucus Race
 
