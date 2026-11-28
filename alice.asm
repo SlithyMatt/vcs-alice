@@ -46,6 +46,13 @@ Clear:
    ; Debug build: skip straight to level 4 (see build.sh)
    jmp jump_b0b3
 .endif
+.ifdef START_LEVEL5
+   ; Debug build: skip straight to level 5 (see build.sh). Bank 0 has no
+   ; room for a separate entry, so the switch sits right here: it must be
+   ; 18-23 bytes into the bank to land in bank 4's entry NOPs.
+.assert * - Reset >= 18 .and * - Reset <= 23, error, "level 5 entry misplaced"
+   bit BANK4
+.endif
 
    ; Initialize graphics
    lda #<side_sprites_0

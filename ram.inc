@@ -82,6 +82,20 @@ SMOKE_TIMER = $E2 ; frames to the next launch
 L4_CATCHES  = $E3 ; good shapes caught since the level (re)started
 L4_STATE    = $E4
 MOUTH_TIMER = $E5 ; frames left with the Caterpillar's mouth open
+; Level 5 (also uses ALICE_*, L3_T0/L3_T1, DEAD, RELEASED, TIMER_PF2,
+; TIMER_FRAMES from levels 3 and 4)
+CAT_PTR     = SMOKE_PTR ; Cheshire Cat graphics pointer (pre-offset by CAT_Y)
+CAT_CPTR    = MOUTH_PTR ; Cheshire Cat colors pointer
+CAT_X       = SMOKE_X
+CAT_Y       = SMOKE_Y   ; Y of the Cat's bottom (blank) row
+CAT_XF      = SMOKE_TARGET ; fractions of CAT_X and CAT_Y (8.8)
+CAT_YF      = SMOKE_TYPE
+CAT_SEG     = SMOKE_IDX ; current segment of the Cat's path
+CAT_TICK    = MOUTH_TIMER ; frames into the segment (low 4 bits)
+CAT_GRAY    = SMOKE_TIMER ; 0 = blue (can be touched), else gray
+L5_TOUCHES  = L4_CATCHES
+L5_STATE    = L4_STATE
+L5_TIMER    = L4_TIMER  ; seconds left, BCD
 
 
 .endif
