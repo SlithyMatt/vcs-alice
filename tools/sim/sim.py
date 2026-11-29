@@ -3,6 +3,9 @@
 kernels: a 6502, the F4 (32K) bank switching, the RIOT timer and enough of
 the TIA (playfield, players with NUSIZ/REFP, ball, P0-P1 and P0-ball
 collisions, HMOVE, NTSC palette) to render frames and time scanlines.
+An HMOVE in the horizontal blank blacks out the first 8 pixels of its line,
+as on the real thing; one on cycle 73 or later (a "cycle 74 HMOVE") leaves
+no black but moves objects 8 pixels further left.
 No sound output: the audio registers are just stored, for the debug trace.
 
 Usage: sim.py rom.bin bank start_addr nframes [png_frames,...] [outdir]
@@ -54,6 +57,7 @@ bgpix = None
 ppos = [0, 0]
 bpos = [0]
 render_pos = 0  # color clock position (absolute) rendered so far
+hmove_blank = set()  # lines of this frame with an HMOVE in the horizontal blank
 
 NTSC = ['000000', '404040', '6C6C6C', '909090', 'B0B0B0', 'C8C8C8', 'DCDCDC', 'ECECEC', '444400', '646410', '848424', 'A0A034', 'B8B840', 'D0D050', 'E8E85C', 'FCFC68', '702800', '844414', '985C28', 'AC783C', 'BC8C4C', 'CCA05C', 'DCB468', 'ECC878', '841800', '983418', 'AC5030', 'C06848', 'D0805C', 'E09470', 'ECA880', 'FCBC94', '880000', '9C2020', 'B03C3C', 'C05858', 'D07070', 'E08888', 'ECA0A0', 'FCB4B4', '78005C', '8C2074', 'A03C88', 'B0589C', 'C070B0', 'D084C0', 'DC9CD0', 'ECB0E0', '480078', '602090', '783CA4', '8C58B8', 'A070CC', 'B484DC', 'C49CEC', 'D4B0FC', '140084', '302098', '4C3CAC', '6858C0', '7C70D0', '9488E0', 'A8A0EC', 'BCB4FC', '000088', '1C209C', '3840B0', '505CC0', '6874D0', '7C8CE0', '90A4EC', 'A4B8FC', '00187C', '1C3890', '3854A8', '5070BC', '6888CC', '7C9CDC', '90B4EC', 'A4C8FC', '002C5C', '1C4C78', '386890', '5084AC', '689CC0', '7CB4D4', '90CCE8', 'A4E0FC', '003C2C', '1C5C48', '387C64', '509C80', '68B494', '7CD0AC', '90E4C0', 'A4FCD4', '003C00', '205C20', '407C40', '5C9C5C', '74B474', '8CD08C', 'A4E4A4', 'B8FCB8', '143800', '345C1C', '507C38', '6C9850', '84B468', '9CCC7C', 'B4E490', 'C8FCA4', '2C3000', '4C501C', '687034', '848C4C', '9CA864', 'B4C078', 'CCD488', 'E0EC9C', '442800', '644818', '846830', 'A08444', 'B89C58', 'D0B46C', 'E8CC7C', 'FCE08C']
 def palette(c):
@@ -239,13 +243,17 @@ def write(addr, v):
         h %= 228
         ppos[r - 0x10] = 3 if h < 68 else (h - 68 + 5) % 160
     if r == 0x2A:  # HMOVE
+        hh = (cyc * 3 - frame_start * 3) % 228
+        late = 8 if hh >= 3 * 73 else 0     # at the end of the line: no HMOVE blank
+        if hh < 68 and pix is not None:
+            hmove_blank.add((cyc - frame_start) // 76)
         for i in (0, 1):
             m = tia[0x20 + i] >> 4
             if m >= 8: m -= 16
-            ppos[i] = (ppos[i] - m) % 160
+            ppos[i] = (ppos[i] - m - late) % 160
         m = tia[0x24] >> 4
         if m >= 8: m -= 16
-        bpos[0] = (bpos[0] - m) % 160
+        bpos[0] = (bpos[0] - m - late) % 160
         if DBG: print("HMOVE", ram[0x32], ppos, file=sys.stderr)
     if r == 0x2C: coll[0] = coll[1] = 0  # CXCLR
     if r == 0x14:  # RESBL
@@ -259,6 +267,9 @@ def write(addr, v):
             lines = (cyc // 76 * 76 - frame_start) / 76.0
             if frame_no > 0: frame_lines.append(lines)
             if pix is not None and (frame_no - 1) in snap:
+                for ln in hmove_blank:
+                    for xx in range(8):
+                        if ln < 300: pix[ln][xx] = bgpix[ln][xx] = (0, 0, 0)
                 write_png(f'{outdir}/frame{frame_no-1}.png', [pix[i] for i in range(min(300, int(lines)))])
                 write_png(f'{outdir}/bg{frame_no-1}.png', [bgpix[i] for i in range(min(300, int(lines)))])
             frame_no += 1
@@ -269,6 +280,7 @@ def write(addr, v):
             elif os.environ.get('RAMDBG'):
                 print('F%d L4 alice=%d jt=%d smoke=%d,%d type=%d state=%d catches=%d timer=%02X score=%02X%02X%02X bank=%d' % (frame_no, ram[0x34], ram[0x36], ram[0x5D], ram[0x5E], ram[0x60], ram[0x64], ram[0x63], ram[0x5B], ram[0x0F], ram[0x0E], ram[0x0D], bank) + ' audf0=%d audv0=%d' % (tia[0x17], tia[0x19]), file=sys.stderr) if os.environ.get('L4') else print('F%d alice=%d jt=%d gull=%d gjt=%d crab=%d dead=%d jumped=%d won=%d score=%02X%02X%02X' % (frame_no, ram[0x34], ram[0x36], ram[0x3D], ram[0x3E], ram[0x43], ram[0x22], ram[0x50], ram[0x51], ram[0x0F], ram[0x0E], ram[0x0D]) + ' bank=%d audv0=%d audf0=%d exit=%d' % (bank, tia[0x19], tia[0x17], ram[0x54]), file=sys.stderr)
             frame_start = cyc // 76 * 76
+            hmove_blank.clear()
             pix = [[(255, 0, 255)] * 160 for _ in range(300)] if (frame_no - 1) in snap else None
             bgpix = [[(255, 0, 255)] * 160 for _ in range(300)] if (frame_no - 1) in snap else None
             render_to(cyc * 3)

@@ -49,12 +49,18 @@ digits02_3:
 ; Visible scanline map (Y = 176 - line in the sprite zones):
 ;   0-17    score (left) and timer (right): digits on lines 8-17
 ;  18-59    field; tree tops on 20-39
-;  60-116   Caterpillar and mushroom cap (playfield, Y 116-60), with his
-;           mouth and hand (P0) and the smoke shape (P1)
+;  60-99    the Caterpillar (PF1, Y 116-77), with his mouth and hand (P0)
+;           and the smoke shape (P1)
+;  100-116  the mushroom cap (PF1 and PF2, Y 76-60) and the smoke shape
 ;  117      position Alice (RESP0)
-;  118      HMOVE; the stalk (ball) starts
+;  118      her fine position; the stalk (ball) starts
 ;  119-175  Alice (P0) and the smoke shape (P1), Y 57-1
 ;  176-191  ground
+;
+; From line 19 down every line starts with an HMOVE, which blacks out its
+; first 8 pixels: a clean black strip down the left edge, so the one that
+; places Alice (line 118) leaves no notch. HMxx is 0 except for HMP0 from
+; the mushroom cap to line 118 (P0 is blank there until Alice is placed).
 
 L4_ZONE_TOP_Y   = 116
 L4_ZONE_END_Y   = 59
@@ -63,12 +69,14 @@ L4_GROUND       = $F4
 L4_STALK        = $FE        ; cream
 L4_TREE         = $C2        ; dark green
 L4_SCORE_COLOR  = $96
-L4_MOUTH_X      = 44
-L4_STALK_X      = 21        ; ball, 8 wide, under the middle of the cap
-L4_ALICE_MIN_X  = 32
+L4_MOUTH_X      = 48
+L4_STALK_X      = 36        ; ball, 8 wide, under the middle of the cap
+L4_TRUNKS       = %00000110 ; PF2: the trees' trunks, x 52-59 (and 132-139)
+L4_CAP_TOP_Y    = 76        ; Y of line 100, where the cap starts
+L4_ALICE_MIN_X  = 48
 L4_ALICE_MAX_X  = 151
 L4_ALICE_START_X = 90
-L4_SMOKE_START_X = 52
+L4_SMOKE_START_X = 56
 L4_SMOKE_END_X  = 152
 L4_SMOKE_START_SY = 106     ; Y of the smoke's bottom (blank) row: by the mouth
 L4_SMOKE_HIGH_SY = 39       ; flight heights; Alice's head is at Y 18 standing
@@ -143,9 +151,7 @@ level4:
 @vblank_wait:
    lda INTIM
    bne @vblank_wait
-   sta HMCLR                     ; long after HMOVE, as required
-   lda ALICE_FINE                ; for the HMOVE on line 118
-   sta HMP0
+   sta HMCLR                     ; long after HMOVE; no motion for the strip
    lda #0
    sta WSYNC
    sta VBLANK                    ; A = 0: start drawing
@@ -204,8 +210,9 @@ level4:
 
    ; lines 19-59: field, and the tops of two trees. The trees are PF2,
    ; which the playfield repeats on the right half of the screen (pixels
-   ; 56-63 and 136-143 for the trunks), so they need no mid-line writes;
-   ; only COLUPF has to be switched to tree green after the mushroom.
+   ; 52-59 and 132-139 for the trunks), so they need no mid-line writes;
+   ; only COLUPF has to be switched to tree green after the Caterpillar.
+   sta HMOVE                     ; 3
    lda #L4_FIELD
    sta COLUBK
    lda #L4_TREE
@@ -213,49 +220,86 @@ level4:
    ldx #40
 @field:
    sta WSYNC
+   sta HMOVE                     ; 3
    lda tree_pf2,x
-   sta PF2                       ; line 60 - X
+   sta PF2                       ; 10: line 60 - X
    dex
    bne @field
 
-   ; ---- Caterpillar zone: lines 60-116 ----
-   ; Pipeline: X = GRP0 (mouth/hand) and A = GRP1 (smoke) for the line
-   ; are read on the line before. Then the playfield from the zone tables,
-   ; left half only (blanked again for the right half).
+   ; ---- the Caterpillar: lines 60-99 ----
+   ; Pipeline: X = GRP0 (mouth/hand) and L3_T1 = GRP1 (smoke) for the
+   ; line are read on the line before. Then the playfield from the zone
+   ; tables, left half only (PF1; blanked again for the right half). The
+   ; tables read by Y never cross a page, so the writes keep their cycles.
    ldy #L4_ZONE_TOP_Y
    lda (MOUTH_PTR),y
    tax
    lda (SMOKE_PTR),y
+   sta L3_T1
 @zone:
    sta WSYNC
-   stx GRP0                      ; 3
-   sta GRP1                      ; 6
+   sta HMOVE                     ; 3
    lda zone_col,y
-   sta COLUPF                    ; 13
-   lda zone_pf0,y
-   sta PF0                       ; 20
+   sta COLUPF                    ; 10
    lda zone_pf1,y
-   sta PF1                       ; 27
+   sta PF1                       ; 17: before left PF1 (cycle 28)
+   stx GRP0                      ; 20
    lda mouth_col,y
-   sta COLUP0                    ; 34 (the mouth is at x 44, cycle 37)
+   sta COLUP0                    ; 27: before the mouth (x 48, cycle 38.7)
+   lda L3_T1
+   sta GRP1                      ; 33: before the smoke (x >= 56, cycle 41.3)
    lda #L4_TREE
-   sta COLUPF                    ; 39: after the mushroom (cycle 38.7),
-                                 ;     before the first trunk (cycle 41.3)
+   sta a:COLUPF                  ; 39: after the Caterpillar (cycle 38.7),
+                                 ;     before the first trunk (cycle 40)
    lda #0
-   sta PF0                       ; 44: right PF0 blank
-   sta PF1                       ; 47: right PF1 blank
+   sta PF1                       ; 44: right PF1 blank
    dey
    lda (MOUTH_PTR),y
    tax
    lda (SMOKE_PTR),y
-   cpy #L4_ZONE_END_Y
-   bne @zone
+   sta L3_T1
+   cpy #L4_CAP_TOP_Y
+   bne @zone                     ; 66, 68 with every page crossing
+.assert >@zone = >*, error, "zone loop must not cross a page"
 
-   ; line 117: position Alice (12 cycles before "ldx", as in level 3)
+   ; ---- the mushroom cap: lines 100-116 ----
+   ; PF1 and PF2 (the cap hides the left trunk); the right half's PF2 is
+   ; put back to the trunks. HMP0 gets Alice's fine motion: P0 is blank
+   ; from here until line 118 moves her.
+@cap:
    sta WSYNC
-   sta GRP1                      ; 3
-   stx GRP0                      ; 6 (blank: the zone ends with blank rows)
-   DELAY 6                       ; 12
+   sta HMOVE                     ; 3
+   lda zone_col,y
+   sta COLUPF                    ; 10
+   lda zone_pf1,y
+   sta PF1                       ; 17
+   lda zone_pf2,y
+   sta PF2                       ; 24: before left PF2 (cycle 38.7)
+   lda L3_T1
+   sta GRP1                      ; 30: before the smoke (cycle 41.3)
+   lda ALICE_FINE
+   sta HMP0                      ; 36: 24 cycles after this line's HMOVE
+   dey
+   lda (SMOKE_PTR),y
+   sta L3_T1                     ; 46-47
+   lda #0
+   sta PF1                       ; 51-52: right PF1 blank (38.7-54.7)
+   lda #L4_TREE
+   sta COLUPF                    ; 56-57: after the cap (43.7), before the
+                                 ;        right trunk (66.7)
+   lda #L4_TRUNKS
+   sta PF2                       ; 61-62: right PF2 = trunks (49.3-65.3)
+   cpy #L4_ZONE_END_Y
+   bne @cap                      ; 66-67
+.assert >@cap = >*, error, "cap loop must not cross a page"
+
+   ; line 117: position Alice (12 cycles before "ldx", as in level 3).
+   ; Its HMOVE moves P0 by her fine motion too, before RESP0 places it.
+   sta WSYNC
+   sta HMOVE                     ; 3
+   lda L3_T1
+   sta GRP1                      ; 9 (GRP0 is blank: the mouth ends above)
+   DELAY 3                       ; 12
    ldx ALICE_COARSE              ; 15
 @alice_pos:
    dex
@@ -265,18 +309,21 @@ level4:
 
    ; line 118
    sta WSYNC
-   sta HMOVE                     ; 3
+   sta HMOVE                     ; 3: Alice's fine position
    dey
    lda (SMOKE_PTR),y
-   sta GRP1
+   sta GRP1                      ; 13-14
    lda #L4_STALK
-   sta COLUPF
+   sta COLUPF                    ; 18-19
    lda #2
-   sta ENABL                     ; the stalk (ball) is at pixel 20
+   sta ENABL                     ; 23-24: the stalk (ball) is at cycles 34.7-37.3
    lda ALICE_REFP
-   sta REFP0
+   sta REFP0                     ; 29-30
    lda #L4_TREE
-   sta COLUPF                    ; 34: after the stalk, before the trunk
+   nop
+   nop
+   sta COLUPF                    ; 38-39: after the stalk, before the trunk (40)
+   sta HMCLR                     ; 41-42: no motion from here on
    dey
    lda (ALICE_CPTR),y
    sta L3_T0
@@ -287,18 +334,19 @@ level4:
    ; ---- Alice band: lines 119-175 ----
 @band:
    sta WSYNC
-   stx GRP0                      ; 3
-   sta GRP1                      ; 6
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
+   sta GRP1                      ; 9
    lda L3_T0
-   sta COLUP0                    ; 12
+   sta COLUP0                    ; 15
    lda #L4_STALK
-   sta COLUPF                    ; 17: the stalk (ball) is at cycles 29-32
+   sta COLUPF                    ; 20: the stalk (ball) is at cycles 34.7-37.3
    dey
    lda (ALICE_CPTR),y
-   sta L3_T0                     ; 27-28
-   nop
+   sta L3_T0                     ; 30-31
    lda #L4_TREE
-   sta COLUPF                    ; 34-35: the first trunk is at cycle 41
+   nop
+   sta a:COLUPF                  ; 38-39: after the stalk, before the trunk (40)
    lda (ALICE_PTR),y
    tax
    lda (SMOKE_PTR),y
@@ -307,6 +355,7 @@ level4:
 
    ; ---- ground: lines 176-191 ----
    sta WSYNC
+   sta HMOVE
    lda #0
    sta GRP0
    sta GRP1
@@ -317,6 +366,7 @@ level4:
    ldx #15
 @ground:
    sta WSYNC
+   sta HMOVE
    dex
    bne @ground
 
@@ -896,17 +946,17 @@ smoke_bob:
 
 ; PF2 for the field lines, indexed by X = 60 - line (40-1; 0 unused).
 ; Read left to right, PF2 is bit 0 first: each tree spreads a few
-; branches over lines 20-39 and is a trunk (bits 2-3) below.
+; branches over lines 20-39 and is a trunk (bits 1-2, L4_TRUNKS) below.
 tree_pf2:
 .byte 0
 .repeat 20                       ; X 1-20: lines 59-40, trunk
-.byte %00001100
+.byte L4_TRUNKS
 .endrepeat
-.byte %00001100,%00001100,%00001100,%00001100 ; lines 39-36
-.byte %00011100,%00011100,%00011100,%00011100 ; lines 35-32
-.byte %00010110,%00010110,%00010110,%00010110 ; lines 31-28
-.byte %00100010,%00100010,%00100010,%00100010 ; lines 27-24
-.byte %01000001,%01000001,%01000001,%01000001 ; lines 23-20
+.byte %00000110,%00000110,%00000110,%00000110 ; lines 39-36
+.byte %00001110,%00001110,%00001110,%00001110 ; lines 35-32
+.byte %00001011,%00001011,%00001011,%00001011 ; lines 31-28
+.byte %00010001,%00010001,%00010001,%00010001 ; lines 27-24
+.byte %00100001,%00100001,%00100001,%00100001 ; lines 23-20
 
 l4_alice_gfx_lo: .byte <l4_alice_gfx_0, <l4_alice_gfx_1, <l4_alice_gfx_2
 l4_alice_gfx_hi: .byte >l4_alice_gfx_0, >l4_alice_gfx_1, >l4_alice_gfx_2
@@ -1150,8 +1200,6 @@ mouth_gfx_0:
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $E0,$E0,$00,$00,$00,$00,$00,$00
 .byte $00
-.byte 0
-.byte 0
 mouth_gfx_1:
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00
@@ -1186,30 +1234,30 @@ zone_col_data:
 .byte $84,$86,$86,$86,$86,$84,$84,$86
 .byte $86,$86,$86,$86,$86,$86,$86,$86
 .byte $86
-zone_pf0_data:
-.byte $E0,$E0,$E0,$F0,$F0,$F0,$F0,$F0
-.byte $F0,$F0,$F0,$F0,$F0,$E0,$E0,$C0
-.byte $C0,$F0,$F0,$F0,$F0,$F0,$F0,$F0
-.byte $F0,$70,$70,$60,$60,$00,$00,$00
+zone_pf2_data:
+.byte $07,$07,$07,$0F,$0F,$0F,$0F,$0F
+.byte $0F,$0F,$0F,$0F,$0F,$0F,$0F,$07
+.byte $07,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00
 zone_pf1_data:
-.byte $FE,$FE,$FE,$FF,$FF,$FF,$FF,$FF
-.byte $FF,$FF,$FF,$FF,$FF,$FE,$FE,$FC
-.byte $FC,$FE,$FE,$FE,$FE,$FC,$FC,$FC
-.byte $FC,$7C,$7C,$3C,$3C,$3C,$3C,$3C
-.byte $3C,$3E,$3E,$3C,$3C,$1C,$1C,$1C
-.byte $1C,$1C,$1C,$1C,$1C,$0C,$0C,$1E
-.byte $1E,$1E,$1E,$1E,$1E,$1E,$1E,$0C
-.byte $0C
+.byte $7F,$7F,$7F,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$7F
+.byte $7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$EF,$EF,$CF,$CF,$1E,$1E,$1E
+.byte $1E,$1F,$1F,$1E,$1E,$0E,$0E,$0E
+.byte $0E,$0E,$0E,$0E,$0E,$06,$06,$0F
+.byte $0F,$0F,$0F,$0F,$0F,$0F,$0F,$06
+.byte $06
 zone_col  = zone_col_data - 60
-zone_pf0  = zone_pf0_data - 60
+zone_pf2  = zone_pf2_data - 60
 zone_pf1  = zone_pf1_data - 60
 mouth_col = mouth_col_data - 60
 .assert >zone_col = >(zone_col_data + 56), error, "zone_col must not cross a page"
-.assert >zone_pf0 = >(zone_pf0_data + 56), error, "zone_pf0 must not cross a page"
+.assert >zone_pf2 = >(zone_pf2_data + 56), error, "zone_pf2 must not cross a page"
 .assert >zone_pf1 = >(zone_pf1_data + 56), error, "zone_pf1 must not cross a page"
 .assert >mouth_col = >(mouth_col_data + 56), error, "mouth_col must not cross a page"
 

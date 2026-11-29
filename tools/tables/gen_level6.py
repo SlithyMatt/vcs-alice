@@ -183,6 +183,8 @@ for line, col, a, b in [
     DORM_COL[line] = col
     DORM['awake'][line] = a
     DORM['asleep'][line] = b
+DORM_COLOR = DORM_COL[min(DORM_COL)]
+assert set(DORM_COL.values()) == {DORM_COLOR}, "the kernel gives the Dormouse one colour"
 
 # Alice from behind: 16 columns of 2 pixels (P0 left, P1 right), 2 lines
 # per row, band D (lines 132-191). Her hands are up by her shoulders.
@@ -195,7 +197,7 @@ for col, a, b in [
     (0x1C, ".....######.....", None),
     (0x1C, ".....######.....", None),
     (0x1C, ".....######.....", None),
-    (0x1C, "......####......", None),
+    (0x1C, ".....######.....", None),   # cut straight across
     (0x3C, ".##....##....##.", None),   # hands and neck
     (0x96, ".##.########.##.", None),   # sleeves and shoulders
     (0x96, ".##.########.##.", None),
@@ -296,7 +298,7 @@ assert max(FLY_P) < 256
 # The Hatter's throws: teapots and teacups at Alice (a little off), cakes
 # to one side, so she has to run for them
 THROWS = []
-N_THROWS = 64
+N_THROWS = 60
 def pause_for(n): return 32 - (n >> 2)     # as l6_throw works it out
 t = 0
 bag = []    # teacups come twice as often as teapots: each 3 of them, 2 cups
@@ -359,7 +361,7 @@ for k, v in [('L6_TOP_Y', TOP_Y), ('L6_AB_Y', AB_Y), ('L6_B_END_Y', B_BOT_Y - 1)
              ('L6_SIZE_M_Y', SIZE_M_Y), ('L6_SIZE_L_Y', SIZE_L_Y),
              ('L6_WOODS', WOODS), ('L6_AB_PF1', ab[1]), ('L6_AB_PF2', ab[2]),
              ('L6_THROWS', len(THROWS)), ('L6_THROWS_LOOP', THROWS_LOOP),
-             ('L6_STEP_FRAC', STEP_FRAC), ('L6_PATH_START', PATH_START)]:
+             ('L6_DORM_COLOR', DORM_COLOR), ('L6_STEP_FRAC', STEP_FRAC), ('L6_PATH_START', PATH_START)]:
     out.append(f"{k} = ${v:02X}" if k.endswith(('PF1', 'PF2', 'WOODS')) else f"{k} = {v}")
 
 # sprites
@@ -403,11 +405,6 @@ for i, (pos, name) in enumerate(starts):
     end = starts[i + 1][0] if i + 1 < len(starts) else len(stream)
     out.append(f"{name}:")
     data(out, stream[pos:end])
-out.append("; Alice: standing, stepping (twice); left halves (P1 shows them")
-out.append("; reflected for her right half), bottom row first")
-for i, fr in enumerate(ALICE_FRAMES):
-    out.append(f"alice6_{i}:")
-    data(out, [bits(r[:8]) for r in reversed(fr)])
 out.append(f"; The thrown things in {SLOT}-row slots, bottom row first: teapot,")
 out.append("; teacup, cake, watch; each small, medium, large")
 obj_labels = []
@@ -417,6 +414,14 @@ for ti, o in enumerate(OBJECTS):
         obj_labels.append(name)
         out.append(f"{name}:")
         data(out, [bits(r) for r in reversed(rows)] + [0] * (SLOT - len(rows)))
+out.append("; Alice: standing, stepping (twice); left halves (P1 shows them")
+out.append("; reflected for her right half), bottom row first. Line 131 reads their top")
+out.append("; rows on fixed cycles, so none of them may cross a page.")
+for i, fr in enumerate(ALICE_FRAMES):
+    out.append(f"alice6_{i}:")
+    data(out, [bits(r[:8]) for r in reversed(fr)])
+for i in range(3):
+    out.append(f".assert >alice6_{i} = >(alice6_{i} + {D_ROWS - 1}), error, \"alice6_{i} must not cross a page\"")
 out.append("")
 def ptrs(labels, off=None):
     o = f" - {off}" if off is not None else ""
@@ -430,15 +435,9 @@ POINTERS = [   # placed in the gaps of the page tables, below
     ('obj_gfx', ptrs(obj_labels)),
 ]
 out.append("obj_color: .byte " + ",".join(f"${c:02X}" for c in OBJ_COLORS))
-out.append("; The large teapot, teacup, cake for the hit test: its centre's x less")
-out.append("; this is its right edge's distance from Alice's left edge; its width - 1")
-out.append("obj_b: .byte " + ",".join(f"${(large_reach(t)[0] - large_reach(t)[1] + 1) & 0xFF:02X}" for t in range(3)))
-out.append("obj_wm1: .byte " + ",".join(str(large_reach(t)[1] - 1) for t in range(3)))
 assert all(large_reach(t)[0] - large_reach(t)[1] + 1 + ALICE_MIN_X >= 0 for t in range(3))
 out.append("size_half_x: .byte " + ",".join(str(v) for v in SIZE_HALF_X))
 out.append("size_half_y: .byte " + ",".join(str(v) for v in SIZE_HALF_Y))
-out.append("alice6_col:")
-data(out, list(reversed(ALICE_COL)))
 out.append("size_nusiz: .byte " + ",".join(str(v) for v in SIZE_NUSIZ))
 
 # pages: everything the kernel reads by line, so that no read crosses a page
@@ -477,10 +476,9 @@ def drow(r): return D_LINE + 2 * (D_ROWS - 1 - r)
 labels.append(place(0xBD, 'd6_pf1', 0, [(r, pf[drow(r)][1]) for r in range(D_ROWS)], 'band D pf1'))
 # $BE: PF2 by Y, the Hare's and Dormouse's colours, band D PF2 and COLUPF
 labels.append(place(0xBE, 'pf6_pf2', 0, [(Y(l), pf[l][2]) for l in lines_ac], 'pf2'))
-labels.append(place(0xBE, 'dorm_col', 58, [(Y(l), DORM_COL.get(l, 0)) for l in range(49, 77)], 'dormouse'))
-labels.append(place(0xBE, 'hare_col', 86, [(Y(l), HARE_COL.get(l, 0)) for l in range(49, 77)], 'hare'))
+labels.append(place(0xBE, 'hare_col', 58, [(Y(l), HARE_COL.get(l, 0)) for l in range(49, 77)], 'hare'))
 labels.append(place(0xBE, 'd6_pf2', 0, [(r, pf[drow(r)][2]) for r in range(D_ROWS)], 'band D pf2'))
-labels.append(place(0xBE, 'd6_col', 214, [(r, pf[drow(r)][3]) for r in range(D_ROWS)], 'band D colupf'))
+labels.append(place(0xBE, 'd6_col', 186, [(r, pf[drow(r)][3]) for r in range(D_ROWS)], 'band D colupf'))
 # The gaps: pointer tables, the object colours and the hit test's masks
 SHR = [0xFF >> c for c in range(9)]            # columns c-7 of the left half
 SHL = [(0xFF << j) & 0xFF for j in range(9)]   # bits j-7 (the right half's columns 8+j up)
@@ -532,11 +530,17 @@ out.append("throw_kind:")
 data(out, [k + 4 * sp for k, a, sp, p in THROWS])
 out.append("throw_aim:")
 data(out, [a for k, a, sp, p in THROWS])
+out.append("; The large teapot, teacup, cake for the hit test: its centre's x less")
+out.append("; this is its right edge's distance from Alice's left edge; its width - 1")
+out.append("obj_b: .byte " + ",".join(f"${(large_reach(t)[0] - large_reach(t)[1] + 1) & 0xFF:02X}" for t in range(3)))
+out.append("obj_wm1: .byte " + ",".join(str(large_reach(t)[1] - 1) for t in range(3)))
 out.append("; Flight: centre Y and progress (/256) for t = 0-63")
 out.append("fly_y:")
 data(out, FLY_Y)
 out.append("fly_p:")
 data(out, FLY_P)
+out.append("alice6_col:")
+data(out, list(reversed(ALICE_COL)))
 out.append(".assert * <= $BFF4, error, \"throw tables run into the bank switch addresses\"")
 
 # flight and throws
@@ -549,11 +553,14 @@ with open(sys.argv[1], 'w') as f:
 # report
 t = 0
 n = 0
+seen = []
 while t < 3600:
-    k, a, s, p = THROWS[n]
+    i = n if n < len(THROWS) else THROWS_LOOP + (n - len(THROWS)) % (len(THROWS) - THROWS_LOOP)
+    k, a, s, p = THROWS[i]
     t += math.ceil(256 / s) + p
+    seen.append(THROWS[i])
     n += 1
-print(f"{n} throws in 60 s ({sum(1 for th in THROWS[:n] if th[0] == 2)} cakes); "
-      f"flights {math.ceil(256 / THROWS[0][2])}-{math.ceil(256 / max(th[2] for th in THROWS[:n]))} frames",
+print(f"{n} throws in 60 s ({sum(1 for th in seen if th[0] == 2)} cakes); "
+      f"flights {math.ceil(256 / seen[0][2])}-{math.ceil(256 / max(th[2] for th in seen))} frames",
       file=sys.stderr)
 

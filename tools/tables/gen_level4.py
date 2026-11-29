@@ -3,7 +3,7 @@
 Usage: gen_level4.py sprites.inc [preview.png] > level4.txt  (zone tables go to ./level4_zone.txt)
 
 Y counts scanlines up from the ground: Y = 176 - line.
-  Zone (Caterpillar + mushroom cap): lines 60-116, Y 116-60, playfield + mouth/hand (P0)
+  Zone (Caterpillar + mushroom cap): lines 60-116, Y 116-60, playfield + mouth/hand (P0 at x 48)
   Alice band: lines 119-175, Y 57-1
 Race-style sprites are drawn with (ptr),Y: tables are bottom row first with a
 zero row below and above, and zero padding so a pointer can sweep the whole range.
@@ -17,35 +17,47 @@ Y = lambda line: GROUND_LINE - line
 # ---------------------------------------------------------------- playfield
 CAT1, CAT2 = 0x86, 0x84        # caterpillar segments (alternating blue)
 CAP, GILLS = 0x44, 0x2C        # red cap, cream underside
-ZONE = [  # (12 playfield columns = 48 px, line count, color)
-    ("........##..", 2, CAT1),   # head
-    (".......####.", 8, CAT1),   # face (mouth sprite just right of it)
-    ("........##..", 2, CAT2),   # neck
-    (".......###..", 4, CAT1),   # upright body, in segments
-    (".......###..", 4, CAT2),
-    ("......####..", 2, CAT1),
-    ("......#####.", 2, CAT1),   # arm out to the hand on the hookah pipe
-    ("......####..", 4, CAT2),
-    (".##...####..", 2, CAT1),   # tail coiled along the cap
-    ("###..#####..", 2, CAT1),
-    ("##########..", 4, CAT2),
-    ("###########.", 4, CAT1),
-    ("..########..", 2, CAP),
-    (".##########.", 2, CAP),
-    ("############", 10, CAP),
-    (".##########.", 3, GILLS),
+# Columns 0-15 of the playfield's left half (4 px each). The game draws an
+# 8-pixel black strip down the left edge (an HMOVE on every line), so the
+# art starts at column 4 (x 16). The Caterpillar (lines 60-99) is PF1 only,
+# columns 4-11; the mushroom (lines 100-116) is PF1 and PF2, columns 4-15,
+# and hides the left tree trunk (columns 13-14) behind it.
+UPPER_END = 99
+ZONE = [  # (16 columns, line count, color)
+    (".........##.....", 2, CAT1),   # head
+    ("........####....", 8, CAT1),   # face (mouth sprite just right of it)
+    (".........##.....", 2, CAT2),   # neck
+    ("........###.....", 4, CAT1),   # upright body, in segments
+    ("........###.....", 4, CAT2),
+    (".......####.....", 2, CAT1),
+    (".......#####....", 2, CAT1),   # arm out to the hand on the hookah pipe
+    (".......####.....", 4, CAT2),
+    ("....##..####....", 2, CAT1),   # tail coiled along the cap
+    ("....###.####....", 2, CAT1),
+    ("....########....", 4, CAT2),
+    ("....########....", 4, CAT1),
+    (".....##########.", 2, CAP),
+    ("....############", 12, CAP),
+    (".....##########.", 3, GILLS),
 ]
 zone_rows = []
 for row, n, c in ZONE:
     zone_rows += [(row, c)] * n
 assert len(zone_rows) == ZONE_BOTTOM_LINE - ZONE_TOP_LINE + 1, len(zone_rows)
+for i, (row, c) in enumerate(zone_rows):
+    line = ZONE_TOP_LINE + i
+    used = [k for k, ch in enumerate(row) if ch == '#']
+    assert min(used) >= 4, line                       # clear of the strip
+    assert max(used) <= (11 if line <= UPPER_END else 15), line
+    if line > UPPER_END:
+        assert row[13] == row[14] == '#', line        # covers the trunk
 
-def pf0(row):  # columns 0-3 -> PF0 bits 4-7
-    return sum(1 << (4 + i) for i in range(4) if row[i] == '#')
 def pf1(row):  # columns 4-11 -> PF1 bits 7-0
     return sum(1 << (7 - i) for i in range(8) if row[4 + i] == '#')
+def pf2(row):  # columns 12-15 -> PF2 bits 0-3
+    return sum(1 << i for i in range(4) if row[12 + i] == '#')
 
-# ---------------------------------------------------------------- mouth / hand (P0 at x=44)
+# ---------------------------------------------------------------- mouth / hand (P0 at x=48)
 LIPS, HAND, PIPE = 0x46, 0x86, 0x22
 def mouth_frame(blowing):
     rows = {}
@@ -177,7 +189,7 @@ zo = []
 def zlabel(n): zo.append(f"{n}_data:")
 zrows_by_y = list(reversed(zone_rows))           # Y 60 (line 116) first
 for name, vals in (("zone_col", [c for _, c in zrows_by_y]),
-                   ("zone_pf0", [pf0(r) for r, _ in zrows_by_y]),
+                   ("zone_pf2", [pf2(r) for r, _ in zrows_by_y]),
                    ("zone_pf1", [pf1(r) for r, _ in zrows_by_y])):
     zlabel(name)
     for i in range(0, len(vals), 8):

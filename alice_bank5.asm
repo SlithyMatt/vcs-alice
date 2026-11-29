@@ -126,8 +126,9 @@ L6_SIZE_L_Y = 84
 L6_WOODS = $C2
 L6_AB_PF1 = $00
 L6_AB_PF2 = $FC
-L6_THROWS = 64
-L6_THROWS_LOOP = 52
+L6_THROWS = 60
+L6_THROWS_LOOP = 48
+L6_DORM_COLOR = 36
 L6_STEP_FRAC = 114
 L6_PATH_START = 33
 ; <<< generated: constants
@@ -239,11 +240,7 @@ level6:
 @vblank_wait:
    lda INTIM
    bne @vblank_wait
-   sta HMCLR                     ; long after HMOVE, as required
-   lda ALICE_FINE                ; for Alice's HMOVE on line 131
-   sta HMP0
-   lda ALICE_FINE1
-   sta HMP1
+   sta HMCLR                     ; no motion for the strip's HMOVEs
    lda OBJ_NUSIZ
    sta NUSIZ0
    lda #0
@@ -298,7 +295,12 @@ level6:
    bne @digit_line
 
    ; line 18: the woods, the playfield reflected from here on; the first
-   ; band line is loaded
+   ; band line is loaded.
+   ; From here to the bottom every line starts with an HMOVE, which blacks
+   ; out its first 8 pixels: a clean black strip down the left edge, so the
+   ; one that places Alice (line 131) leaves no notch. HMxx is 0 except
+   ; from line 129 to line 131.
+   sta HMOVE                     ; 3
    lda #L6_WOODS
    sta COLUBK
    lda #0
@@ -318,39 +320,42 @@ level6:
    ; line before. The tables read by Y never cross a page.
 @band_a:
    sta WSYNC
-   stx GRP0                      ; 3
+   sta HMOVE                     ; 3
    sta GRP1                      ; 6
    lda pf6_col,y
    sta COLUPF                    ; 13
    lda pf6_pf0,y
-   sta PF0                       ; 20: before left PF0 (cycle 22.7)
+   sta PF0                       ; 20: before left PF0 past the strip (25.3)
    lda pf6_pf1,y
    sta PF1                       ; 27: before left PF1 (cycle 28)
    lda pf6_pf2,y
    sta PF2                       ; 34: before left PF2 (cycle 38.7)
+   stx GRP0                      ; 37: the object is near the Hatter's hand
+                                 ;     in band A (x 60 or more, cycle 42.7)
    lda hat_col,y
-   sta COLUP1                    ; 41: before the Hatter (cycle 48)
+   sta COLUP1                    ; 44: before the Hatter (cycle 48)
    dey
    lda (OBJ_PTR),y
    and (MASK_PTR),y
    tax
    lda (HAT_PTR),y
    cpy #L6_AB_Y
-   bne @band_a                   ; 65, 68 with every page crossing
+   bne @band_a                   ; 68, 71 with every page crossing
 .assert >@band_a = >*, error, "band A loop must not cross a page"
 
    ; ---- line 48: P1 moves to the Dormouse ----
    sta WSYNC
-   stx GRP0                      ; 3
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
    lda #0
-   sta GRP1                      ; 8
+   sta GRP1                      ; 11
    lda #L6_AB_PF1
-   sta PF1                       ; 13
+   sta PF1                       ; 16
    lda #L6_AB_PF2
-   sta PF2                       ; 18
+   sta PF2                       ; 21
    lda #4                        ; two copies, 64 pixels apart
-   sta NUSIZ1                    ; 23
-   DELAY 10
+   sta NUSIZ1                    ; 26
+   DELAY 7
    sta RESP1                     ; 36: x = 3 * 36 - 63 = 45
 .assert L6_DORM_X = 3 * 36 - 63, error, "the Dormouse is placed on cycle 36"
    dey
@@ -364,55 +369,73 @@ level6:
    ; Hare (the second copy, x 109-116)
 @band_b:
    sta WSYNC
-   stx GRP0                      ; 3
-   sta GRP1                      ; 6: the Dormouse
-   lda dorm_col,y
-   sta COLUP1                    ; 13
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
+   sta GRP1                      ; 9: the Dormouse
+   lda #L6_DORM_COLOR
+   sta COLUP1                    ; 14
    lda pf6_pf1,y
-   sta PF1                       ; 20
+   sta PF1                       ; 21
    lda pf6_pf2,y
-   sta PF2                       ; 27
+   sta PF2                       ; 28
    lda (HARE_PTR),y
    tax
    lda hare_col,y
-   stx GRP1                      ; 41-42: the Hare (after cycle 40, before 59)
-   sta COLUP1                    ; 44-45
+   stx GRP1                      ; 42-43: the Hare (after cycle 40, before 59)
+   sta COLUP1                    ; 45-46
    dey
    lda (OBJ_PTR),y
    and (MASK_PTR),y
    tax
    lda (DORM_PTR),y
    cpy #L6_B_END_Y
-   bne @band_b                   ; 68, 71 with every page crossing
+   bne @band_b                   ; 69, 73 with every page crossing
 .assert >@band_b = >*, error, "band B loop must not cross a page"
 
    ; ---- band C: lines 77-129 ----
    ; GRP1 is left blank by the last line of band B
 @band_c:
    sta WSYNC
-   stx GRP0                      ; 3
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
    lda pf6_pf1,y
-   sta PF1                       ; 10
+   sta PF1                       ; 13
    lda pf6_pf2,y
-   sta PF2                       ; 17
+   sta PF2                       ; 20
    dey
    lda (OBJ_PTR),y
    and (MASK_PTR),y
    tax
-   cpy #L6_C_END_Y
-   bne @band_c                   ; 36
+   cpy #L6_C_END_Y + 1
+   bne @band_c                   ; 39
 .assert >@band_c = >*, error, "band C loop must not cross a page"
+
+   ; line 129, the last of band C: Alice's fine motion goes into HMP0 and
+   ; HMP1 (24 cycles after this line's HMOVE). Line 130's HMOVE moves the
+   ; players before they are placed, which does not matter; line 131's
+   ; moves them to her.
+   sta WSYNC
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
+   lda pf6_pf1,y
+   sta PF1                       ; 13
+   lda pf6_pf2,y
+   sta PF2                       ; 20
+   ldx #0                        ; for line 130's GRP0
+   lda ALICE_FINE
+   sta HMP0                      ; 28
+   lda ALICE_FINE1
+   sta HMP1                      ; 34
 
    ; ---- lines 130-131: Alice's players (the playfield stays as it is) ----
    ; RESP0 on cycle 17 + 5 * coarse, as in l6_vb_pos, and RESP1 5 cycles
    ; (15 pixels) later; ALICE_FINE1 moves P1 one pixel more to the right
    sta WSYNC
-   lda #0
-   sta GRP0                      ; 5
-   ldx ALICE_COARSE              ; 8
+   sta HMOVE                     ; 3
+   stx GRP0                      ; 6
+   ldx ALICE_COARSE              ; 9
    lda #5                        ; both double width
-   sta NUSIZ0                    ; 13
-   nop                           ; 15
+   sta a:NUSIZ0                  ; 15
 @coarse:
    dex
    bne @coarse
@@ -439,17 +462,18 @@ level6:
    ; Pipeline: X = COLUPF, A = GRP0, L3_T0 = GRP1, L3_T1 = her colour
 @band_d:
    sta WSYNC
-   stx COLUPF                    ; 3
-   sta GRP0                      ; 6
+   sta HMOVE                     ; 3
+   stx COLUPF                    ; 6
+   sta GRP0                      ; 9
    lda L3_T0
-   sta GRP1                      ; 12
+   sta GRP1                      ; 15
    lda d6_pf1,y
-   sta PF1                       ; 19
+   sta PF1                       ; 22: before left PF1 (cycle 28)
    lda L3_T1
-   sta COLUP0                    ; 25
-   sta COLUP1                    ; 28: before Alice (x >= 24, cycle 30.7)
+   sta COLUP0                    ; 28: before her left half (x >= 24, cycle 30.7)
+   sta COLUP1                    ; 31: before her right half (x >= 40, cycle 36)
    lda d6_pf2,y
-   sta PF2                       ; 35
+   sta PF2                       ; 38: before left PF2 (cycle 38.7)
    dey
    bmi @band_d_done
    lda (ALICE_PTR2),y
@@ -459,9 +483,11 @@ level6:
    ldx d6_col,y
    lda (ALICE_PTR),y
    sta WSYNC                     ; the row's second line
+   sta HMOVE
    jmp @band_d
 @band_d_done:
    sta WSYNC
+   sta HMOVE
 
 ; 30 lines overscan, timed by RIOT
    sta WSYNC
@@ -923,7 +949,7 @@ l6_watch_tick:
 :  clc
    adc OBJ_CX
    sta OBJ_CX
-   jmp @aimed
+   bne @aimed                    ; (always: it is never at x 0)
 @left:
    eor #$FF
    adc #1                        ; carry is clear: the distance
@@ -1365,23 +1391,6 @@ hare_gfx_1:
 .byte $DC,$FC,$FC,$FC,$7C,$30,$38,$70
 .byte $F8,$FC,$BC,$7C,$38,$28,$28,$28
 .byte $28,$14,$14,$00
-; Alice: standing, stepping (twice); left halves (P1 shows them
-; reflected for her right half), bottom row first
-alice6_0:
-.byte $00,$06,$02,$02,$02,$02,$02,$02
-.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
-.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
-.byte $03,$07,$07,$07,$07,$03
-alice6_1:
-.byte $00,$06,$06,$02,$02,$02,$02,$02
-.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
-.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
-.byte $03,$07,$07,$07,$07,$03
-alice6_2:
-.byte $00,$0C,$04,$04,$04,$02,$02,$02
-.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
-.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
-.byte $03,$07,$07,$07,$07,$03
 ; The thrown things in 12-row slots, bottom row first: teapot,
 ; teacup, cake, watch; each small, medium, large
 obj_gfx_0:
@@ -1420,19 +1429,31 @@ obj_gfx_10:
 obj_gfx_11:
 .byte $38,$7C,$C6,$82,$9A,$92,$D6,$7C
 .byte $38,$10,$00,$00
+; Alice: standing, stepping (twice); left halves (P1 shows them
+; reflected for her right half), bottom row first. Line 131 reads their top
+; rows on fixed cycles, so none of them may cross a page.
+alice6_0:
+.byte $00,$06,$02,$02,$02,$02,$02,$02
+.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
+.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
+.byte $07,$07,$07,$07,$07,$03
+alice6_1:
+.byte $00,$06,$06,$02,$02,$02,$02,$02
+.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
+.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
+.byte $07,$07,$07,$07,$07,$03
+alice6_2:
+.byte $00,$0C,$04,$04,$04,$02,$02,$02
+.byte $3F,$3F,$3F,$1F,$1F,$0F,$0F,$07
+.byte $0E,$07,$1F,$37,$67,$6F,$6F,$61
+.byte $07,$07,$07,$07,$07,$03
+.assert >alice6_0 = >(alice6_0 + 29), error, "alice6_0 must not cross a page"
+.assert >alice6_1 = >(alice6_1 + 29), error, "alice6_1 must not cross a page"
+.assert >alice6_2 = >(alice6_2 + 29), error, "alice6_2 must not cross a page"
 
 obj_color: .byte $9E,$0E,$4C,$1E
-; The large teapot, teacup, cake for the hit test: its centre's x less
-; this is its right edge's distance from Alice's left edge; its width - 1
-obj_b: .byte $F9,$F9,$FB
-obj_wm1: .byte 15,15,13
 size_half_x: .byte 2,4,8
 size_half_y: .byte 2,3,6
-alice6_col:
-.byte $00,$00,$0E,$0E,$0E,$0E,$0E,$0E
-.byte $0E,$96,$96,$96,$96,$96,$96,$96
-.byte $0E,$0E,$96,$96,$96,$96,$96,$3C
-.byte $1C,$1C,$1C,$1C,$00,$1C
 size_nusiz: .byte 0,0,5
 ; <<< generated: sprites
 
@@ -1447,10 +1468,9 @@ pf6_col = $BD3A
 hat_col = $BD57
 d6_pf1 = $BD00
 pf6_pf2 = $BE00
-dorm_col = $BE3A
-hare_col = $BE56
+hare_col = $BE3A
 d6_pf2 = $BE00
-d6_col = $BED6
+d6_col = $BEBA
 shr6 = $BCE0
 obj_gfx_lo = $BCE8
 obj_gfx_hi = $BCF4
@@ -1553,19 +1573,16 @@ dorm_ptr_hi = $BE2C
 .byte $F8,$F8,$F8,$F8,$10,$10,$10,$10
 .byte $10,$10,$38,$39,$7D,$7F,$7F,$7F
 .byte $7F,$3B,$3B,$03,$01,$01,$00,$00
-.byte $00,$00,$00,$24,$24,$24,$24,$24
-.byte $24,$24,$24,$24,$24,$24,$24,$24
-.byte $24,$24,$24,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$94,$94
-.byte $94,$94,$94,$F6,$94,$94,$94,$94
-.byte $1C,$0E,$F6,$F6,$F6,$F6,$F6,$F6
-.byte $F6,$F6,$F6,$F6,$F6,$F6,$00,$F8
-.byte $F8,$F8,$F8,$F8,$F8,$F8,$F8,$F8
-.byte $F8,$80,$80,$80,$80,$82,$82,$82
+.byte $00,$00,$94,$94,$94,$94,$94,$F6
+.byte $94,$94,$94,$94,$1C,$0E,$F6,$F6
+.byte $F6,$F6,$F6,$F6,$F6,$F6,$F6,$F6
+.byte $F6,$F6,$00,$F8,$F8,$F8,$F8,$F8
+.byte $F8,$F8,$F8,$F8,$F8,$80,$80,$80
+.byte $80,$82,$82,$82,$82,$82,$82,$82
 .byte $82,$82,$82,$82,$82,$82,$82,$82
-.byte $82,$82,$82,$82,$82
-.assert * = $BEF4, error, "page tables misplaced"
-; The Hatter's throws (64, then from 52 again):
+.byte $82
+.assert * = $BED8, error, "page tables misplaced"
+; The Hatter's throws (60, then from 48 again):
 ; kind = type (0 teapot, 1 teacup, 2 cake) + 4 * speed (quarter steps
 ; a frame); aim from Alice's centre. The wait after each is worked out
 ; from its number.
@@ -1577,7 +1594,7 @@ throw_kind:
 .byte $22,$21,$21,$24,$22,$21,$25,$25
 .byte $22,$24,$25,$25,$26,$24,$26,$26
 .byte $26,$25,$25,$24,$25,$26,$25,$26
-.byte $26,$26,$24,$26,$26,$24,$25,$25
+.byte $26,$26,$24,$26
 throw_aim:
 .byte $DB,$FC,$03,$1C,$FB,$FA,$FA,$00
 .byte $E1,$DF,$03,$03,$E7,$DE,$DA,$F8
@@ -1586,7 +1603,11 @@ throw_aim:
 .byte $27,$F9,$03,$F9,$16,$08,$03,$FF
 .byte $E7,$FA,$FD,$06,$E4,$06,$E1,$E8
 .byte $25,$FF,$F9,$F9,$02,$DE,$07,$26
-.byte $E5,$1D,$FC,$1D,$1C,$F8,$FC,$03
+.byte $E5,$1D,$FC,$1D
+; The large teapot, teacup, cake for the hit test: its centre's x less
+; this is its right edge's distance from Alice's left edge; its width - 1
+obj_b: .byte $F9,$F9,$FB
+obj_wm1: .byte 15,15,13
 ; Flight: centre Y and progress (/256) for t = 0-63
 fly_y:
 .byte $93,$92,$92,$91,$90,$8F,$8E,$8E
@@ -1606,6 +1627,11 @@ fly_p:
 .byte $74,$79,$7D,$82,$86,$8B,$90,$95
 .byte $9A,$9F,$A4,$AA,$AF,$B5,$BB,$C1
 .byte $C7,$CE,$D4,$DB,$E2,$E9,$F0,$F8
+alice6_col:
+.byte $00,$00,$0E,$0E,$0E,$0E,$0E,$0E
+.byte $0E,$96,$96,$96,$96,$96,$96,$96
+.byte $0E,$0E,$96,$96,$96,$96,$96,$3C
+.byte $1C,$1C,$1C,$1C,$00,$1C
 .assert * <= $BFF4, error, "throw tables run into the bank switch addresses"
 ; <<< generated: pages
 
