@@ -59,9 +59,10 @@ Clear:
 .assert * - Reset >= 18 .and * - Reset <= 29, error, "level 6 entry misplaced"
    bit BANK5
 .endif
-.ifdef START_LEVEL7
+.if .defined(START_LEVEL7) .or .defined(START_LEVEL8) .or .defined(START_FINAL)
    ; Debug build: skip straight to level 7, the same way (bank 6's entry
-   ; NOPs run from offset 15 to 38)
+   ; NOPs run from offset 15 to 38); for level 8 or the final screen,
+   ; bank 6 goes straight on to bank 7
 .assert * - Reset >= 12 .and * - Reset <= 36, error, "level 7 entry misplaced"
    bit BANK6
 .endif

@@ -176,6 +176,51 @@ L7_BUMP     = $DE ; nonzero while Alice is against a wicket (one clank)
 L7_WALLED   = $DF ; l7_walk: she was stopped by a wicket this frame
 L7_STATE    = L4_STATE
 L7_TIMER    = L4_TIMER  ; seconds left, BCD
+; Level 8 (also uses L3_T0/L3_T1, TIMER_PF2, TIMER_FRAMES from levels 3-7)
+P8_GFX      = $AE ; Alice: graphics, mask and colours, each pre-offset by
+P8_MSK      = $B0 ; her bottom row (Y in her band)
+P8_COL      = $B2
+TG3         = $B4 ; the tart (ENAM1 and NUSIZ1) in band K3, pre-offset the same way
+TG5         = $B6 ; and in band K5
+Q8_PTR      = $B8 ; the Queen's frame
+H8_PTR      = $BA ; the suits: heart, club, diamond, spade (or none)
+C8_PTR      = $BC
+D8_PTR      = $BE
+S8_PTR      = $C0
+C8_PF1L     = $C2 ; the cards' playfield: the heart (PF1, left),
+C8_PF2L     = $C3 ; the club (PF2, left),
+C8_PF2R     = $C4 ; the diamond (PF2, right)
+C8_PF1R     = $C5 ; and the spade (PF1, right)
+A8_X        = $C6 ; Alice's left edge
+A8_REFP     = $C7 ; 0 = facing right, 8 = facing left
+A8_JT       = $C8 ; frames into her jump, 0 = on the floor
+A8_MOVING   = $C9 ; nonzero while the joystick moves her
+A8_COARSE   = $CA ; RESP0 loop count for her (line R3)
+A8_FINE     = $CB ; and HMP0
+T8_L        = $CE ; the tarts (2 each): the line of the bottom row (8.8),
+T8_LF       = $D0
+T8_ON       = $D2 ; nonzero while in the air
+T8_V        = $D4 ; the speed of the last thrown, lines a frame (8.8)
+T8_VH       = $D5
+T8_X        = $E6 ; x (8.8)
+T8_XF       = $E8
+T8_VX       = $EA ; the step across each line (8.8, signed)
+T8_VXH      = $EC
+T8_SX       = $EE ; the tart drawn this frame: x,
+T8_SHOWN    = $EF ; and nonzero if there is one
+T8_SLOT     = INDEX ; l8_tart: the slot thrown into
+D8_STOP     = HEIGHT ; l8_parts: the digit part to stop at
+TH3         = $A0 ; the tart's moves (HMM1) in band K3, and in K5
+TH5         = $A2 ; (the same distance after TG3, TG5 as the moves from the shape)
+L8_TIMER    = L4_TIMER  ; seconds left, BCD
+T8_WAIT     = $DD ; frames to the Queen's next throw
+Q8_FRAME    = $DF ; the Queen: 0 at rest, 1 tart held up, 2 thrown
+Q8_TICK     = $E0 ; frames left in her throw
+CARDS8      = $E1 ; cards taken (bits 0-3: heart, club, diamond, spade)
+L8_TICK     = $E2 ; frames left in a timed state
+RAND8       = $E3
+L8_STATE    = L4_STATE
+A8_YB       = $E5 ; Alice's bottom row (Y in band K5)
 
 
 .endif

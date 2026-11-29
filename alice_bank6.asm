@@ -26,7 +26,11 @@ jump_b6_b2:
    nop
 .endrepeat
 .assert * - Reset6 = 39, error, "bank 6 entry misplaced"
+.if .defined(START_LEVEL8) .or .defined(START_FINAL)
+   jmp jump_b6_b7                ; debug builds: on to level 8
+.else
    jmp start_bank6
+.endif
 jump_b6_b7:
    bit BANK7
 
@@ -46,8 +50,8 @@ digits02_6:
 ; hits her hedgehog through the wickets up to the stake, and is gone. Then
 ; Alice starts at the far left, and her flamingo runs off from between
 ; the far wicket and the stake: in 20 seconds she has to catch it, by
-; touching it (200 points), then her hedgehog, which appears across a
-; wicket from her (she knocks it off past the stake: 500 points). Both can run through the wickets; Alice
+; touching it (1000 points), then her hedgehog, which appears across a
+; wicket from her (she knocks it off past the stake: 2000 points). Both can run through the wickets; Alice
 ; has to go round them. If the time runs out, her score is lost and she
 ; starts her turn again.
 ;
@@ -978,7 +982,7 @@ l7_chase:
    beq @hit
    ; she has her flamingo: her hedgehog appears on the wickets' line,
    ; across a wicket from her
-   ADD_SCORE 200
+   ADD_SCORE 1000
    START_SFX l7_catch_sfx
    lda #L7_HEDGEHOG
    sta L7_STATE
@@ -1072,7 +1076,7 @@ l7_fly:
 @gone:
    lda #L7_OFF_X
    sta O7_X
-   ADD_SCORE 500
+   ADD_SCORE 2000
    lda #L7_WON
    sta L7_STATE
    lda #L7_WIN_FRAMES

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A small cycle-counting Atari 2600 simulator for checking this game's
 kernels: a 6502, the F4 (32K) bank switching, the RIOT timer and enough of
-the TIA (playfield, players with NUSIZ/REFP, ball, P0-P1 and P0-ball
-collisions, HMOVE, NTSC palette) to render frames and time scanlines.
+the TIA (playfield, players with NUSIZ/REFP/VDELP, missiles, ball, the
+P0-P1, P0-ball and M1-player collisions, HMOVE, NTSC palette) to render
+frames and time scanlines.
 An HMOVE in the horizontal blank blacks out the first 8 pixels of its line,
 as on the real thing; one on cycle 73 or later (a "cycle 74 HMOVE") leaves
 no black but moves objects 8 pixels further left.
@@ -30,10 +31,13 @@ Input, through environment variables:
   AUTO7=1   level 7 autopilot: heads straight for the flamingo, then the
             hedgehog, going round a wicket when it gets stuck on one
             (IDLE_UNTIL: frame to start at)
+  AUTO8=1   level 8 autopilot: goes for the nearest card and jumps for it,
+            stepping out of the way of tarts about to land on her
+            (IDLE_UNTIL: frame to start at, NODODGE=1: no stepping aside)
 Debugging:
   RAMDBG=1  print the level's state every frame on stderr (L4=1 for level 4,
-            L5=1 for level 5, L6=1 for level 6, L7=1 for level 7,
-            otherwise level 3)
+            L5=1 for level 5, L6=1 for level 6, L7=1 for level 7, L8=1 for
+            level 8, otherwise level 3)
   DBG=1     print player positions at every HMOVE
   PCTRACE=D300,D3CA  print the frame, line, cycle and registers each time
             the program counter reaches one of these addresses
@@ -62,7 +66,10 @@ vsync_on = False
 pix = None  # current frame image: dict line->list
 bgpix = None
 ppos = [0, 0]
+mpos = [0, 0]   # missiles
 bpos = [0]
+grp_new = [0, 0]  # GRP0/GRP1 as written, and the copies VDELP0/VDELP1 show
+grp_old = [0, 0]
 render_pos = 0  # color clock position (absolute) rendered so far
 hmove_blank = set()  # lines of this frame with an HMOVE in the horizontal blank
 
@@ -80,10 +87,34 @@ def pf_bit(px):
     if p < 12: return (tia[0x0E] >> (7 - (p - 4))) & 1
     return (tia[0x0F] >> (p - 12)) & 1
 
-coll = [0, 0]  # P0-P1, P0-BL
+coll = [0, 0, 0, 0]  # P0-P1, P0-BL, M1-P0, M1-P1
 INPUT = os.environ.get('INPUT', '')  # e.g. "right:0-500,fire:120-121,left:600-700"
 AUTO7_STATE = {}
 def held(name):
+    if os.environ.get('AUTO8') and bank == 7:
+        ax, jt, cards, st = ram[0x46], ram[0x48], ram[0x61], ram[0x64]
+        tarts = [(ram[0x66 + i], ram[0x4E + i]) for i in (0, 1) if ram[0x52 + i]]
+        if frame_no < int(os.environ.get('IDLE_UNTIL', 0)) or st != 0: return False
+        nofire = os.environ.get('NODODGE')
+        mids = [m for i, m in enumerate((32, 64, 96, 128)) if not cards & (1 << i)]
+        want = min(mids, key=lambda m: abs(m - 4 - ax)) - 4 if mids else ax
+        # where the nearest tart will land (they fly straight from x 80, line 80)
+        lands = []
+        for i in (0, 1):
+            if ram[0x52 + i]:
+                vx = ram[0x6A + i] | (ram[0x6C + i] << 8)
+                if vx >= 0x8000: vx -= 0x10000
+                lands.append(ram[0x66 + i] + vx * (177 - ram[0x4E + i]) / 256)
+        land = min(lands, key=lambda l: abs(l - ax)) if lands else None
+        danger = land is not None and abs(land - ax) < 18
+        if danger and not nofire:
+            go = land - 22 if ax <= land else land + 22
+            want = max(8, min(148, go))
+        if name == 'right': return want > ax + 1
+        if name == 'left': return want < ax - 1
+        if name == 'fire':
+            return abs(want - ax) <= 1 and jt == 0 and not danger and frame_no % 2 == 0
+        return False
     if os.environ.get('AUTO7') and bank == 6:
         ax, ay, ox, oy, st = ram[0x3A], ram[0x3B], ram[0x3D], ram[0x3E], ram[0x64]
         if frame_no < int(os.environ.get('IDLE_UNTIL', 0)) or st not in (5, 6): return False
@@ -160,21 +191,28 @@ def held(name):
         if n == name and int(a_) <= frame_no <= int(b_): return True
     return False
 
+def copies(i):
+    mode = tia[0x04 + i] & 7
+    return {1: [0, 16], 2: [0, 32], 3: [0, 16, 32], 4: [0, 64], 6: [0, 32, 64]}.get(mode, [0])
+
+def grp(i):
+    return grp_old[i] if tia[0x25 + i] & 1 else grp_new[i]
+
 def player_on(i, px):
     scale = {0: 1, 5: 2, 7: 4}.get(tia[0x04 + i] & 7, 1)
-    mode = tia[0x04 + i] & 7
-    offs = [0]
-    if mode in (1,): offs = [0, 16]
-    if mode == 2: offs = [0, 32]
-    if mode == 3: offs = [0, 16, 32]
-    if mode == 4: offs = [0, 64]
-    if mode == 6: offs = [0, 32, 64]
-    for o in offs:
+    for o in copies(i):
         dx = (px - ppos[i] - o) % 160
         if dx < 8 * scale:
             idx = dx // scale
-            g = tia[0x1B + i]
+            g = grp(i)
             return (g >> idx) & 1 if tia[0x0B + i] & 8 else (g >> (7 - idx)) & 1
+    return 0
+
+def missile_on(i, px):
+    if not (tia[0x1D + i] & 2): return 0
+    w = 1 << ((tia[0x04 + i] >> 4) & 3)
+    for o in copies(i):
+        if (px - mpos[i] - o) % 160 < w: return 1
     return 0
 
 def ball_on(px):
@@ -187,11 +225,14 @@ def render_to(cc):
     while render_pos < cc:
         line = (render_pos - frame_start*3) // 228
         h = (render_pos - frame_start*3) % 228
-        if h >= 68 and not (tia[0x01] & 2) and (tia[0x1B] or tia[0x1C]):
+        if h >= 68 and not (tia[0x01] & 2) and (grp(0) or grp(1)):
             px = h - 68
-            if player_on(0, px) and player_on(1, px): coll[0] = 1
-        if h >= 68 and not (tia[0x01] & 2) and tia[0x1B] and tia[0x1F] & 2:
-            if player_on(0, h - 68) and ball_on(h - 68): coll[1] = 1
+            p0 = player_on(0, px)
+            if p0 and player_on(1, px): coll[0] = 1
+            if p0 and tia[0x1F] & 2 and ball_on(px): coll[1] = 1
+            if tia[0x1E] & 2 and missile_on(1, px):
+                if p0: coll[2] = 1
+                if player_on(1, px): coll[3] = 1
         if pix is None:
             render_pos += 1
             continue
@@ -205,7 +246,7 @@ def render_to(cc):
             bgpix[line][px] = col
             for i in (1, 0):
                 if tia[0x01] & 2: break
-                if player_on(i, px): col = palette(tia[0x06 + i])
+                if player_on(i, px) or missile_on(i, px): col = palette(tia[0x06 + i])
             pix[line][px] = col
         render_pos += 1
 
@@ -244,6 +285,7 @@ def read(addr):
     if r == 0x0C: return 0 if held('fire') else 0x80
     if r == 0x07: return 0x80 if coll[0] else 0  # CXPPMM
     if r == 0x02: return 0x40 if coll[1] else 0  # CXP0FB (P0-BL only)
+    if r == 0x01: return (0x80 if coll[2] else 0) | (0x40 if coll[3] else 0)  # CXM1P
     return 0
 
 def write(addr, v):
@@ -272,6 +314,13 @@ def write(addr, v):
         h = cyc * 3 - frame_start * 3
         h %= 228
         ppos[r - 0x10] = 3 if h < 68 else (h - 68 + 5) % 160
+    if r in (0x12, 0x13):  # RESM0/1
+        h = (cyc * 3 - frame_start * 3) % 228
+        mpos[r - 0x12] = 2 if h < 68 else (h - 68 + 4) % 160
+    if r in (0x1B, 0x1C):  # GRP0/1, and the vertical delay copies
+        i = r - 0x1B
+        grp_new[i] = v
+        grp_old[1 - i] = grp_new[1 - i]
     if r == 0x2A:  # HMOVE
         hh = (cyc * 3 - frame_start * 3) % 228
         late = 8 if hh >= 3 * 73 else 0     # at the end of the line: no HMOVE blank
@@ -281,11 +330,14 @@ def write(addr, v):
             m = tia[0x20 + i] >> 4
             if m >= 8: m -= 16
             ppos[i] = (ppos[i] - m - late) % 160
+            m = tia[0x22 + i] >> 4
+            if m >= 8: m -= 16
+            mpos[i] = (mpos[i] - m - late) % 160
         m = tia[0x24] >> 4
         if m >= 8: m -= 16
         bpos[0] = (bpos[0] - m - late) % 160
         if DBG: print("HMOVE", ram[0x32], ppos, file=sys.stderr)
-    if r == 0x2C: coll[0] = coll[1] = 0  # CXCLR
+    if r == 0x2C: coll[:] = [0, 0, 0, 0]  # CXCLR
     if r == 0x14:  # RESBL
         h = (cyc * 3 - frame_start * 3) % 228
         bpos[0] = 2 if h < 68 else (h - 68 + 4) % 160
@@ -303,7 +355,9 @@ def write(addr, v):
                 write_png(f'{outdir}/frame{frame_no-1}.png', [pix[i] for i in range(min(300, int(lines)))])
                 write_png(f'{outdir}/bg{frame_no-1}.png', [bgpix[i] for i in range(min(300, int(lines)))])
             frame_no += 1
-            if os.environ.get('RAMDBG') and os.environ.get('L7'):
+            if os.environ.get('RAMDBG') and os.environ.get('L8'):
+                print('F%d L8 state=%d tick=%d alice=%d jt=%d tarts=%d,%d,%d/%d,%d,%d wait=%d queen=%d cards=%X timer=%02X score=%02X%02X%02X bank=%d audv1=%d' % (frame_no, ram[0x64], ram[0x62], ram[0x46], ram[0x48], ram[0x66], ram[0x4E], ram[0x52], ram[0x67], ram[0x4F], ram[0x53], ram[0x5D], ram[0x5F], ram[0x61], ram[0x5B], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x1A]), file=sys.stderr)
+            elif os.environ.get('RAMDBG') and os.environ.get('L7'):
                 print('F%d L7 state=%d tick=%d alice=%d,%d obj=%d,%d head=%d,%d ball=%d timer=%02X score=%02X%02X%02X bank=%d audv0=%d audv1=%d' % (frame_no, ram[0x64], ram[0x42], ram[0x3A], ram[0x3B], ram[0x3D], ram[0x3E], ram[0x47] - 256 * (ram[0x47] > 127), ram[0x48] - 256 * (ram[0x48] > 127), ram[0x43], ram[0x5B], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x19], tia[0x1A]), file=sys.stderr)
             elif os.environ.get('RAMDBG') and os.environ.get('L6'):
                 print('F%d L6 alice=%d obj=%d cx=%d y=%d t=%d dx=%d state=%d timer=%02X dead=%d idx=%d wait=%d hare=%d score=%02X%02X%02X bank=%d audf0=%d audv0=%d audv1=%d' % (frame_no, ram[0x34], ram[0x33] if ram[0x33] < 128 else -1, ram[0x35], ram[0x43], ram[0x36], ram[0x41] - 256 * (ram[0x41] > 127), ram[0x64], ram[0x5B], ram[0x22], ram[0x46], ram[0x47], ram[0x49], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x17], tia[0x19], tia[0x1A]), file=sys.stderr)

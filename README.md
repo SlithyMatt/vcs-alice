@@ -3,7 +3,7 @@
 
 ![Title Screen](alice_title.png)
 
-## The Levels So Far
+## The Levels
 
 ### Level 1: Follow the White Rabbit
 
@@ -64,27 +64,44 @@ reset. Last 60 seconds, then catch the Hatter's pocket watch (200 points).
 
 The Queen of Hearts plays first, hitting her hedgehog with her flamingo
 through the wickets up to the stake. Then it is Alice's turn: in 20 seconds
-she has to catch her flamingo (200 points), then her hedgehog, which
+she has to catch her flamingo (1000 points), then her hedgehog, which
 appears across a wicket from her. Catch it and she knocks it off past the
-stake (500 points). The flamingo and the hedgehog can run through the
+stake (2000 points). The flamingo and the hedgehog can run through the
 wickets, but Alice has to go round them. If the time runs out, she loses
 her score and starts her turn again.
 
-Still to come: more levels with varying gameplay to help Alice make her way
-through Wonderland and back home.
+### Level 8: The Trial
 
-The level 1 and 2 screenshots are from Stella; levels 3-7 are from the
-simulator in [tools/sim](tools/sim).
+![Level 8](level8.png)
+
+The King and Queen of Hearts preside from their thrones, between white
+tapestries hung with red hearts. Below them hang four cards: a heart, a
+club, a diamond and a spade. In 30 seconds, Alice has to jump up and take
+all four (2250 points each) while the Queen throws cherry tarts at her,
+up to two at a time (they flicker when there are two). Once
+Alice leaves the floor she can't change direction until she lands. If a tart
+hits her, or the time runs out, she loses her score and the trial starts
+again.
+
+### The End
+
+![The end](final.png)
+
+With the fourth card, Alice wakes up on the bank beside her sister, under
+the trees where it all began. Press fire to play again.
+
+The level 1 and 2 screenshots are from Stella; levels 3-8 and the end are
+from the simulator in [tools/sim](tools/sim).
 
 ## Build Instructions
 Install cc65 and put the bin directory in your path. Then, run **build.sh** and a new **alice.bin** will be generated.
 
 **build.sh** also makes debug ROMs that start straight at a later level:
-**alice_level3.bin**, **alice_level4.bin**, **alice_level5.bin**,
-**alice_level6.bin** and **alice_level7.bin**.
+**alice_level3.bin** to **alice_level8.bin**, and **alice_final.bin**,
+which starts at the end screen.
 
 The [tools](tools) directory has the Python scripts that generate the
-sprite, playfield and music tables for levels 3-7, and a small simulator
+sprite, playfield and music tables for levels 3-8, and a small simulator
 used to check the kernels' timing and take the screenshots above.
 
 ## Installation Instructions
