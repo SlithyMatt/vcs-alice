@@ -59,6 +59,12 @@ Clear:
 .assert * - Reset >= 18 .and * - Reset <= 29, error, "level 6 entry misplaced"
    bit BANK5
 .endif
+.ifdef START_LEVEL7
+   ; Debug build: skip straight to level 7, the same way (bank 6's entry
+   ; NOPs run from offset 15 to 38)
+.assert * - Reset >= 12 .and * - Reset <= 36, error, "level 7 entry misplaced"
+   bit BANK6
+.endif
 
    ; Initialize graphics
    lda #<side_sprites_0

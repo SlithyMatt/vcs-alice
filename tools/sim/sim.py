@@ -27,10 +27,17 @@ Input, through environment variables:
             (IDLE_UNTIL: frame to start at, JY: highest Cat Y to jump at)
   AUTO6=1   level 6 autopilot: dodges teapots and teacups, runs for cakes
             (NODODGE=n,m: throws, by number, it lets hit it)
+  AUTO7=1   level 7 autopilot: heads straight for the flamingo, then the
+            hedgehog, going round a wicket when it gets stuck on one
+            (IDLE_UNTIL: frame to start at)
 Debugging:
   RAMDBG=1  print the level's state every frame on stderr (L4=1 for level 4,
-            L5=1 for level 5, L6=1 for level 6, otherwise level 3)
-  DBG=1     print player positions at every HMOVE"""
+            L5=1 for level 5, L6=1 for level 6, L7=1 for level 7,
+            otherwise level 3)
+  DBG=1     print player positions at every HMOVE
+  PCTRACE=D300,D3CA  print the frame, line, cycle and registers each time
+            the program counter reaches one of these addresses
+  WTRACE=E9  print each write to these RAM addresses"""
 import sys, colorsys, struct, zlib
 
 rom = open(sys.argv[1], 'rb').read()
@@ -75,7 +82,26 @@ def pf_bit(px):
 
 coll = [0, 0]  # P0-P1, P0-BL
 INPUT = os.environ.get('INPUT', '')  # e.g. "right:0-500,fire:120-121,left:600-700"
+AUTO7_STATE = {}
 def held(name):
+    if os.environ.get('AUTO7') and bank == 6:
+        ax, ay, ox, oy, st = ram[0x3A], ram[0x3B], ram[0x3D], ram[0x3E], ram[0x64]
+        if frame_no < int(os.environ.get('IDLE_UNTIL', 0)) or st not in (5, 6): return False
+        # stuck against a wicket: go round it, up or down, for a while
+        if AUTO7_STATE.get('frame') != frame_no:
+            if AUTO7_STATE.get('pos') == (ax, ay) and (ox, oy) != (ax, ay) and not AUTO7_STATE.get('detour'):
+                AUTO7_STATE['detour'] = (20, 'up' if ay >= 52 else 'down')
+            elif AUTO7_STATE.get('detour'):
+                n, d = AUTO7_STATE['detour']
+                AUTO7_STATE['detour'] = (n - 1, d) if n > 1 else None
+            AUTO7_STATE['pos'] = (ax, ay); AUTO7_STATE['frame'] = frame_no
+        if AUTO7_STATE.get('detour'):
+            return name == AUTO7_STATE['detour'][1]
+        if name == 'right': return ox > ax
+        if name == 'left': return ox < ax
+        if name == 'up': return oy > ay
+        if name == 'down': return oy < ay
+        return False
     if os.environ.get('AUTO6'):
         ax, typ, dx, idx = ram[0x34], ram[0x33], ram[0x41], ram[0x46]
         dx = dx - 256 if dx > 127 else dx
@@ -208,7 +234,8 @@ def read(addr):
     if (addr & 0x1280) == 0x80: return ram[addr & 0x7F]
     if (addr & 0x1280) == 0x280:
         r = addr & 0x7
-        if r == 0: return 0xFF & ~(0x80 if held('right') else 0) & ~(0x40 if held('left') else 0)
+        if r == 0: return (0xFF & ~(0x80 if held('right') else 0) & ~(0x40 if held('left') else 0)
+                           & ~(0x20 if held('down') else 0) & ~(0x10 if held('up') else 0))
         if r == 2: return 0x0B  # SWCHB
         if r == 4: return intim()
         return 0
@@ -226,7 +253,10 @@ def write(addr, v):
         o = addr & 0xFFF
         if 0xFF4 <= o <= 0xFFB: bank = o - 0xFF4
         return
-    if (addr & 0x1280) == 0x80: ram[addr & 0x7F] = v; return
+    if (addr & 0x1280) == 0x80:
+        if WTRACE and (addr & 0xFF) in WTRACE:
+            print('W %02X=%02X pc %04X frame %d' % (addr & 0xFF, v, pc, frame_no), file=sys.stderr)
+        ram[addr & 0x7F] = v; return
     if (addr & 0x1280) == 0x280:
         r = addr & 0x1F
         if r >= 0x14:
@@ -273,7 +303,9 @@ def write(addr, v):
                 write_png(f'{outdir}/frame{frame_no-1}.png', [pix[i] for i in range(min(300, int(lines)))])
                 write_png(f'{outdir}/bg{frame_no-1}.png', [bgpix[i] for i in range(min(300, int(lines)))])
             frame_no += 1
-            if os.environ.get('RAMDBG') and os.environ.get('L6'):
+            if os.environ.get('RAMDBG') and os.environ.get('L7'):
+                print('F%d L7 state=%d tick=%d alice=%d,%d obj=%d,%d head=%d,%d ball=%d timer=%02X score=%02X%02X%02X bank=%d audv0=%d audv1=%d' % (frame_no, ram[0x64], ram[0x42], ram[0x3A], ram[0x3B], ram[0x3D], ram[0x3E], ram[0x47] - 256 * (ram[0x47] > 127), ram[0x48] - 256 * (ram[0x48] > 127), ram[0x43], ram[0x5B], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x19], tia[0x1A]), file=sys.stderr)
+            elif os.environ.get('RAMDBG') and os.environ.get('L6'):
                 print('F%d L6 alice=%d obj=%d cx=%d y=%d t=%d dx=%d state=%d timer=%02X dead=%d idx=%d wait=%d hare=%d score=%02X%02X%02X bank=%d audf0=%d audv0=%d audv1=%d' % (frame_no, ram[0x34], ram[0x33] if ram[0x33] < 128 else -1, ram[0x35], ram[0x43], ram[0x36], ram[0x41] - 256 * (ram[0x41] > 127), ram[0x64], ram[0x5B], ram[0x22], ram[0x46], ram[0x47], ram[0x49], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x17], tia[0x19], tia[0x1A]), file=sys.stderr)
             elif os.environ.get('RAMDBG') and os.environ.get('L5'):
                 print('F%d L5 alice=%d jt=%d cat=%d,%d gray=%d seg=%d state=%d touches=%d timer=%02X dead=%d score=%02X%02X%02X bank=%d audf0=%d audv0=%d' % (frame_no, ram[0x34], ram[0x36], ram[0x5D], ram[0x5E], ram[0x62], ram[0x61], ram[0x64], ram[0x63], ram[0x5B], ram[0x22], ram[0x0F], ram[0x0E], ram[0x0D], bank, tia[0x17], tia[0x19]), file=sys.stderr)
@@ -366,7 +398,11 @@ def sbc(v):
     adc(v ^ 0xFF)
 
 steps = 0
+WTRACE = set(int(v, 16) for v in os.environ.get('WTRACE', '').split(',') if v)
+PCTRACE = set(int(v, 16) for v in os.environ.get('PCTRACE', '').split(',') if v)
 while frame_no <= nframes:
+    if PCTRACE and pc in PCTRACE:
+        print('PC %04X frame %d line %d cycle %d a=%02X x=%02X y=%02X' % (pc, frame_no, (cyc - frame_start) // 76, (cyc - frame_start) % 76, a, x, y), file=sys.stderr)
     code = read(pc)
     if code not in ops:
         print(f'Unknown opcode {code:02X} at {pc:04X} bank {bank}'); break

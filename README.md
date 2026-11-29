@@ -58,21 +58,33 @@ dozes off. Catch the cakes (100 points each), but keep out of the way of the
 teapots and teacups: being hit sends Alice back to the start with her score
 reset. Last 60 seconds, then catch the Hatter's pocket watch (200 points).
 
+### Level 7: Croquet with the Queen
+
+![Level 7](level7.png)
+
+The Queen of Hearts plays first, hitting her hedgehog with her flamingo
+through the wickets up to the stake. Then it is Alice's turn: in 20 seconds
+she has to catch her flamingo (200 points), then her hedgehog, which
+appears across a wicket from her. Catch it and she knocks it off past the
+stake (500 points). The flamingo and the hedgehog can run through the
+wickets, but Alice has to go round them. If the time runs out, she loses
+her score and starts her turn again.
+
 Still to come: more levels with varying gameplay to help Alice make her way
 through Wonderland and back home.
 
-The level 1 and 2 screenshots are from Stella; levels 3-6 are from the
+The level 1 and 2 screenshots are from Stella; levels 3-7 are from the
 simulator in [tools/sim](tools/sim).
 
 ## Build Instructions
 Install cc65 and put the bin directory in your path. Then, run **build.sh** and a new **alice.bin** will be generated.
 
 **build.sh** also makes debug ROMs that start straight at a later level:
-**alice_level3.bin**, **alice_level4.bin**, **alice_level5.bin** and
-**alice_level6.bin**.
+**alice_level3.bin**, **alice_level4.bin**, **alice_level5.bin**,
+**alice_level6.bin** and **alice_level7.bin**.
 
 The [tools](tools) directory has the Python scripts that generate the
-sprite, playfield and music tables for levels 3-6, and a small simulator
+sprite, playfield and music tables for levels 3-7, and a small simulator
 used to check the kernels' timing and take the screenshots above.
 
 ## Installation Instructions

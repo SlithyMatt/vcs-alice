@@ -130,6 +130,52 @@ PATH_W1     = SMOKE_Y   ; its width - 1
 PATH_M      = SMOKE_TARGET ; mask scratch
 PATH_ROW    = SMOKE_TYPE ; the next row to test (counting the steps before her)
 PATH_N      = MOUTH_TIMER ; rows left to test this frame
+; Level 7 (also uses L3_T0/L3_T1, TIMER_PF2, TIMER_FRAMES from levels 3-6)
+P0_GFX      = $AE ; P0 (the Queen, Alice): graphics, mask and colours,
+P0_MSK      = $B0 ; each pre-offset by her bottom row (Y)
+P0_COL      = $B2
+P1_GFX      = $B4 ; P1 (flamingo, hedgehog): graphics and mask, the same way
+P1_MSK      = $B6
+R_VEC       = $B8 ; the kernel's code for line 114 (P1 moved, or not)
+A7_X        = $BA ; P0's left edge
+A7_YB       = $BB ; and bottom row (Y)
+A7_REFP     = $BC ; 0 = facing right, 8 = facing left
+O7_X        = $BD ; P1's left edge
+O7_YB       = $BE ; and bottom row (Y)
+O7_REFP     = $BF
+HH_COARSE   = $C0 ; the Queen's hedgehog, placed on line 114: RESP1 loop count
+HH_FINE     = $C1 ; and HMP1 (0 when P1 is not moved)
+L7_TICK     = $C2 ; frames left in a timed state
+BALL_X7     = $C3 ; the Queen's hedgehog: x (8.8)
+BALL_XF     = $C4
+BALL_V      = $C5 ; and speed (8.8)
+BALL_VH     = $C6
+O7_HX       = $C7 ; the flamingo's or hedgehog's heading: -1, 0, 1 in x
+O7_HY       = $C8 ; and in Y
+O7_TURN     = $C9 ; frames to its next change of heading
+RAND7       = $CA
+A7_MOVING   = $CB ; nonzero while the joystick moves Alice
+O7_COLOR    = $CE ; COLUP1
+O7_KIND     = $CF ; P1 frame of what Alice is chasing (flamingo, hedgehog)
+B7_GFX      = $D0 ; the Queen's hedgehog: P1's graphics and mask below line 115
+B7_MSK      = $D2
+BALL_YB7    = $D4 ; and its bottom row (Y)
+O7_ACC      = $D5 ; the flamingo's or hedgehog's steps (its speed is added)
+L7_BEST     = $E6 ; l7_heading: the best way so far,
+L7_SCORE    = $E7 ; how far from Alice it leads,
+L7_DIR      = $E8 ; the way being tried
+L7_N        = $E9 ; and how many are left
+R1_COL      = $EA ; COLUP1 from line 114
+L7_CLAMP    = $EB ; l7_heading: how far from Alice the way being tried leads,
+L7_FX       = $EC ; and where it leads
+L7_FY       = $ED
+L7_SIDE     = $EE
+L7_TURN_NEXT = $EF ; O7_TURN once the way is chosen
+L7_CALL     = $DD ; frames to the flamingo's honk or the hedgehog's snuffle
+L7_BUMP     = $DE ; nonzero while Alice is against a wicket (one clank)
+L7_WALLED   = $DF ; l7_walk: she was stopped by a wicket this frame
+L7_STATE    = L4_STATE
+L7_TIMER    = L4_TIMER  ; seconds left, BCD
 
 
 .endif

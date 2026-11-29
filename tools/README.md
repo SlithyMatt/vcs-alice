@@ -1,6 +1,6 @@
 # Tools
 
-Python 3 scripts (standard library only) used to make and check levels 3-6.
+Python 3 scripts (standard library only) used to make and check levels 3-7.
 
 ## tables: table generators
 
@@ -18,14 +18,15 @@ from the repository root.
 | `gen_l5_music.py` | 5 | "Pussy Cat, Pussy Cat" |
 | `gen_level6.py out.txt [seed]` | 6 | the Hatter, the March Hare, the Dormouse, Alice from behind, the thrown things, the table and the woods, the flight and the Hatter's throws |
 | `gen_l6_music.py` | 6 | "Twinkle, Twinkle, Little Bat" |
-| `splice.py bank.asm generated.txt ...` | 5, 6 | puts generated sections into the bank |
+| `gen_level7.py sprites.inc out.txt` | 7 | the Queen and her flamingo, Alice (also carrying her flamingo), the flamingo and the hedgehog, the hedge, the wickets and the stake |
+| `splice.py bank.asm generated.txt ...` | 5-7 | puts generated sections into the bank |
 
 The level 3 and 4 scripts print their tables to stdout; those were pasted
 into `alice_bank2.asm` and `alice_bank3.asm`, and the scripts still
 reproduce them exactly.
 
-Level 5's and level 6's tables live in marked regions of
-`alice_bank4.asm` and `alice_bank5.asm` (`; >>> generated: NAME` to
+Level 5's, 6's and 7's tables live in marked regions of
+`alice_bank4.asm`, `alice_bank5.asm` and `alice_bank6.asm` (`; >>> generated: NAME` to
 `; <<< generated: NAME`), and `splice.py` replaces them:
 
 ```sh
@@ -36,6 +37,9 @@ python3 tools/tables/splice.py alice_bank4.asm /tmp/level5.txt /tmp/music.txt
 python3 tools/tables/gen_level6.py /tmp/level6.txt
 python3 tools/tables/gen_l6_music.py > /tmp/music6.txt
 python3 tools/tables/splice.py alice_bank5.asm /tmp/level6.txt /tmp/music6.txt
+
+python3 tools/tables/gen_level7.py sprites.inc /tmp/level7.txt
+python3 tools/tables/splice.py alice_bank6.asm /tmp/level7.txt
 ./build.sh
 ```
 
@@ -52,6 +56,11 @@ drawn from a seeded random sequence (teapots and teacups aimed near Alice,
 cakes to one side, getting faster), and the art is text in the script. It
 also makes the tables for the hit test, which carries each thing's path on
 down through Alice's rows and checks it against her pixels.
+
+`gen_level7.py` draws the croquet ground's playfield into two tables read
+by line at $DE00 and $DF00 (the ends of those pages hold data the bank
+defines in its `L7_FILL_A` and `L7_FILL_B` macros), and pads every sprite
+to the height of the one mask they are all read through.
 
 ## sim: simulator
 
@@ -70,7 +79,7 @@ python3 tools/sim/screenshot.py /tmp/out/frame300.png level5.png
 ```
 
 See the docstring at the top of `sim.py` for the input and debugging
-options (scripted joystick input, the level 3-6 autopilots, per-frame
+options (scripted joystick input, the level 3-7 autopilots, per-frame
 state traces). `screenshot.py` crops a frame to the visible picture and
 scales it like the README's Stella captures; `pngio.py` reads and writes
 the frame images.
